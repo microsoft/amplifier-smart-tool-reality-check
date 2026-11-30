@@ -6,6 +6,7 @@ import contextlib
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 
 import detached_agent
@@ -96,6 +97,48 @@ async def test_a_detached_handle_cancels_its_check(detached: Callable[[str], Non
 
     await asyncio.wait_for(run.cancel(), DETACHED_TIMEOUT_SECONDS)
 
+    assert (await run.result()).status == "cancelled"
+
+
+async def test_a_detached_check_keeps_running_when_its_caller_is_gone_before_the_report(
+    detached: Callable[[str], None],
+) -> None:
+    detached("works-forever")
+    request = check.DetachedCheckRequest(
+        request="Check the page",
+        target=None,
+        resume=None,
+        previous_checks=None,
+        ask_first="when-off",
+        keep_running=False,
+        checks_directory=Path(".agents/reality-check"),
+        agent_provider=None,
+        model=None,
+        reasoning_effort=None,
+        timeout_seconds=None,
+        images=None,
+        origin="unknown",
+    )
+    process = check.detached_process(command=check.BACKGROUND_COMMAND, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    assert process.stdin is not None
+    assert process.stdout is not None
+    with process.stdin:
+        process.stdin.write(request.model_dump_json().encode("utf-8"))
+    process.stdout.close()
+    await asyncio.to_thread(process.wait, DETACHED_TIMEOUT_SECONDS)
+
+    async def started() -> str:
+        while not (checks := await asyncio.to_thread(lib.list_checks, Path(".agents/reality-check"))):
+            await asyncio.sleep(0.05)
+        return checks[0].check_id
+
+    check_id = await asyncio.wait_for(started(), DETACHED_TIMEOUT_SECONDS)
+    run = check.DetachedCheckRun(check_id, Path(".agents/reality-check").resolve() / check_id, "unknown", "")
+    # Long enough for the check to have tried its report, which a lost caller used to end it on.
+    await asyncio.sleep(2)
+
+    assert lib.read_check(check_id).state == "running"
+    await asyncio.wait_for(run.cancel(), DETACHED_TIMEOUT_SECONDS)
     assert (await run.result()).status == "cancelled"
 
 

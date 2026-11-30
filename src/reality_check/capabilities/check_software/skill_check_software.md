@@ -18,6 +18,8 @@ reality-check steer-check --check-id 20261013-142501-3f9a1c --message "Use the t
 reality-check cancel-check --check-id 20261013-142501-3f9a1c
 ```
 
+When you do not get its `started` event, find the check in `list-checks` by its request and origin before you start it again, since each start runs another agent.
+
 Leave out `--detach` when the check should stop when your process does, or when a script needs the exit code to say how the check ended.
 check-software's stdout is every event, tens of kilobytes for a short check and far more for a long one.
 That is why it is best to run it in the background with its output in a file:

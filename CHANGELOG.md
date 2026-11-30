@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.10.0 (2026-11-30)
+
+- A detached check keeps running when its caller stops waiting before the check reports that it started. Before, the check ended as crashed.
+- The `check-software` skill says to find a check in `list-checks` by its request and origin before starting it again when its `started` event does not arrive.
+
 ## 0.9.6 (2026-11-30)
 
 - Updated dependencies, agent SDKs, and docs.
