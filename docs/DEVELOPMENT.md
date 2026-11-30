@@ -100,7 +100,7 @@ uv run build-app.py build build:view && uv run reality-check app
 #### Updating Dependencies
 
 Every dependency has a 7 day cooldown: `exclude-newer = "7 days"` under `[tool.uv]` in `pyproject.toml`, and `minimumReleaseAge: 10080` (minutes) in `app/pnpm-workspace.yaml`.
-An update never applies a major version upgrade. Collect each one, check whether its peers allow it, and report it at the end.
+An update tries each new major version that its peers allow, and keeps it when the checks pass with no or small code changes. Report every other major at the end, with whether its peers allow it.
 
 ##### Dependabot
 
@@ -118,12 +118,21 @@ An update never applies a major version upgrade. Collect each one, check whether
 
 1. reality-check is also a library, so runtime dependencies and extras take wide ranges that other projects can share. Each is capped at the next major, for example `"mcp>=2.3.0,<3.0.0"`, and a 0.x package at `<1.0.0`, for example `"fastapi>=0.141.1,<1.0.0"`. A lower cap is only for a release known to break reality-check, with the reason here. `certifi` has calendar versions and no cap. Dev dependencies have no cap.
 1. For each PyPI dependency in `[project.dependencies]`, `[project.optional-dependencies]`, and `[dependency-groups]`, find the latest version. Read `https://pypi.org/pypi/<name>/json` and take the newest non-prerelease, non-yanked release whose earliest file upload is at least 7 days old. Do not trust the top of the PyPI history page; it ignores the cooldown.
-1. Raise each floor that is behind to that version, keeping the form the entry already uses (`>=2.13,<3.0` stays two-part, `>=0.141.1,<1.0.0` stays three-part). Never raise a cap: a latest version at or past the cap is a major upgrade to report.
+1. Keep each floor, so projects that install reality-check keep their room. Raise one only when a release within the range breaks reality-check, or the code uses a feature from a newer release, keeping the form the entry already uses (`>=2.13,<3.0` stays two-part, `>=0.141.1,<1.0.0` stays three-part).
+1. When the latest version is at or past a cap, it is a new major. Raise the cap to the major after it, and keep the raise only if `uv lock --upgrade`, `prek run --all-files`, and `uv run pytest` pass with no or small code changes. Otherwise keep the cap and report the major.
 1. The git dependencies, `amplifier-agent` and `digital-twin-universe`, follow their default branches and have no cooldown, so `uv lock --upgrade` below moves them to their latest commits. They are checked by the evaluation runs below.
-1. Update `uv_build` under `[build-system]` to the latest version, moving its cap with it. It is the one exception to the cap rule.
+1. `uv_build` under `[build-system]` is capped at its next minor, the one exception to the cap rule. When a newer minor is out, move the cap to allow it the same way.
 1. `exclude-newer-package` exempts a package from the cooldown for a security fix. Remove each entry whose comment condition now holds.
 1. Run `uv lock --upgrade`. It respects the cooldown and the caps, and moves transitive dependencies too. Do this even when `pyproject.toml` did not change.
 1. Run `uv sync --frozen --all-extras --all-groups`.
+1. Check the floors with the lowest allowed version of each direct dependency, in a worktree so `uv.lock` and `.venv` stay as they are. Raise only a floor that fails:
+
+   ```bash
+   git worktree add --detach /tmp/reality-check-floors && cp pyproject.toml /tmp/reality-check-floors/
+   (cd /tmp/reality-check-floors && uv sync --resolution lowest-direct --all-extras --all-groups && uv run --frozen pytest)
+   git worktree remove --force /tmp/reality-check-floors
+   ```
+
 1. Run `uv build --wheel -o temp/dist` and confirm the wheel still holds `SMART_TOOL.md`, `skills/`, and `capabilities/app/static/`. Delete `temp/dist` after.
 1. `.pre-commit-config.yaml` only has local hooks, so it has no hook versions to bump. If a remote hook repository is ever added, bump its `rev` to its latest release the same way.
 
@@ -131,7 +140,7 @@ An update never applies a major version upgrade. Collect each one, check whether
 
 1. Run `pnpm --dir app outdated`. Its Latest column already respects the cooldown.
 1. Note every row whose Latest is a new major (for example `typescript` 6 to 7). For each, check its peers with `pnpm view <package>@<version> peerDependencies`, and the peer ranges of the packages that depend on it, so the report can say whether it is possible today. A common blocker is `typescript-eslint` capping `typescript`.
-1. Update everything else, excluding each major by name:
+1. Update everything else, including each major its peers allow, and exclude the rest by name:
 
    ```bash
    pnpm --dir app update --latest '!<major-1>' '!<major-2>'
@@ -139,13 +148,14 @@ An update never applies a major version upgrade. Collect each one, check whether
 
    Read the output for peer dependency warnings, especially across the React, Vite, and ESLint packages.
 1. Run `pnpm --dir app update <package>` for each excluded major, so it still moves to the newest release within its current range.
+1. Keep a major only if the build below and `pnpm --dir app test` pass with no or small code changes. Otherwise move it back to its current range and report it.
 1. If `app/pnpm-workspace.yaml` has `overrides`, make sure each still matches the updated versions, then run `pnpm --dir app install`.
 1. Set `packageManager` in `app/package.json` to the newest pnpm release in its major that is at least 7 days old, from `pnpm view pnpm time --json`.
 1. Run `uv run build-app.py`. It installs, lints, formats, type checks, and compiles both the host page and the view into `src/reality_check/capabilities/app/static/`, and the website's example into `site/demo/`. Those compiled files are committed, so they are part of the change.
 
 ##### GitHub Actions
 
-1. For each `uses:` in `.github/workflows/*.yml`, find the newest release in its current major that is at least 7 days old. The list is not in version order, since some actions also release older majors:
+1. For each `uses:` in `.github/workflows/*.yml`, find the newest release that is at least 7 days old. Move to a new major only when its release notes show no breaking change for how the workflow uses it; otherwise take the newest in its current major and report the major. The list is not in version order, since some actions also release older majors:
 
    ```bash
    gh release list -R <owner>/<repo> --exclude-pre-releases --json tagName,publishedAt --jq '.[] | [.tagName, .publishedAt] | @tsv'

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.9.6 (2026-11-30)
+
+- Updated dependencies, agent SDKs, and docs.
+
 ## 0.9.5 (2026-11-19)
 
 - Updated dependencies, agent SDKs, and docs.
