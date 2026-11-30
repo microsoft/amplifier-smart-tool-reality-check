@@ -88,9 +88,9 @@ class SmartToolTyper(typer.Typer):
     """A Typer whose commands are CapabilityCommand by default, so a capability added later inherits the help split."""
 
     def command(
-        self, *args: Any, cls: type[TyperCommand] = CapabilityCommand, **kwargs: Any
+        self, *args: Any, cls: type[TyperCommand] | None = None, **kwargs: Any
     ) -> Callable[[CommandFunctionType], CommandFunctionType]:
-        return super().command(*args, cls=cls, **kwargs)
+        return super().command(*args, cls=cls or CapabilityCommand, **kwargs)
 
 
 app = SmartToolTyper(
