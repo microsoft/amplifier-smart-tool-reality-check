@@ -88,8 +88,13 @@ def _start_failed(error: BaseException) -> dict[str, str]:
 
 
 def _report(report: TextIO, message: dict[str, str]) -> None:
-    report.write(json.dumps(message) + "\n")
-    report.flush()
+    try:
+        report.write(json.dumps(message) + "\n")
+        report.flush()
+    except OSError:
+        # The caller stopped waiting, which is no reason to end a check `list-checks` still finds. What could not be
+        # flushed goes nowhere, so closing the report cannot raise it again.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), report.fileno())
 
 
 def _log_to(path: Path) -> None:

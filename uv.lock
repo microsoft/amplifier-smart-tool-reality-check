@@ -2039,7 +2039,7 @@ wheels = [
 
 [[package]]
 name = "reality-check"
-version = "0.9.6"
+version = "0.10.0"
 source = { editable = "." }
 default-groups = "all"
 dependencies = [
