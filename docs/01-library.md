@@ -17,7 +17,7 @@ async def check_software(
     ask_first: AskFirst = "when-off", # when to stop and ask before the work starts; see below
     keep_running: bool = False,       # leave running what this check started, for later checks
     checks_directory: Path = DEFAULT_CHECKS_DIRECTORY,  # where checks are kept; .agents/reality-check, relative to the working directory
-    agent_provider: AgentProvider | None = None,  # copilot, amplifier-agent, codex, or claude; when None, the resumed check's, else the first installed, copilot first
+    agent_provider: AgentProvider | None = None,  # copilot, amplifier-agent, codex, or claude; when None, the resumed check's, else the first installed one that is signed in, copilot first
     model: str | None = None,         # the agent provider's default in DEFAULT_INTELLIGENCE_MODELS when None; one of INTELLIGENCE_MODELS
     reasoning_effort: ReasoningEffort | None = None,  # medium when None, and none sent for a model that takes none
     timeout_seconds: int | None = None,  # None for no limit; see below
@@ -216,7 +216,7 @@ Raises `app-not-built` when the package has no built view, and `port-held` when 
 
 ## List intelligence models
 
-The models a check runs on, `INTELLIGENCE_MODELS` for the installed agent providers, each with its reasoning efforts and whether it can be shown images, and what runs when none is given. Deterministic: it asks no agent provider.
+The models a check runs on, `INTELLIGENCE_MODELS` for the installed agent providers, each with its reasoning efforts and whether it can be shown images, and what runs when none is given and that agent provider is signed in. Deterministic: it asks no agent provider.
 
 ```python
 def list_intelligence_models() -> IntelligenceModels
@@ -315,7 +315,7 @@ Only `copilot` takes MCP servers; the others raise `mcp-not-supported` for a req
 - `codex`: `CodexIntelligence`, built on the [OpenAI Codex SDK](https://github.com/openai/codex/tree/main/sdk/python) and run with the user's Codex sign-in and `~/.codex/config.toml`, with full access and no approval prompts. A session is a Codex thread, resumed with `thread_resume` from the Codex home; a copy of its rollout is kept in `session_directory`. Skill directories are handed to the run's runtime as extra skill roots, where Codex reads them in place, so nothing is written to the workspace.
 - `claude`: `ClaudeIntelligence`, built on the [Claude Agent SDK](https://github.com/anthropics/claude-agent-sdk-python) and run without the user's Claude Code settings, with the credentials Claude Code resolves from the environment: `ANTHROPIC_API_KEY`, or a cloud provider's, as [its docs](https://code.claude.com/docs/en/agent-sdk/quickstart) describe. Sessions are kept in `session_directory`, else where Claude Code keeps them, and resumed with the `resume` option; a plain completion runs in the platform's per-user state directory, in `reality-check/claude`. Skill directories are copied into one local plugin there, `reality-check`. Its `usage` events carry `cost` by currency.
 
-Without an agent provider named, the first installed in that order is used, so `copilot` is the default; one that is not installed raises `RealityCheckError` with the command that installs it.
+Without an agent provider or a model named, `first_ready_intelligence` uses the first installed in that order whose `preflight` passes, so `copilot` is the default when it is signed in; a model named alone runs on the first installed; one that is not installed raises `RealityCheckError` with the command that installs it.
 `select_intelligence(intelligence, agent_provider, model, DEFAULT_INTELLIGENCE_MODELS)` is what a capability calls: an injected `intelligence` wins, and `model` falls back to the agent provider's entry in `DEFAULT_INTELLIGENCE_MODELS`.
 Another implementation is a module satisfying the protocol and a branch in that factory.
 

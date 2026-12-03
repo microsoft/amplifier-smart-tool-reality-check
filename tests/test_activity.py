@@ -56,7 +56,7 @@ async def test_events_are_short_with_their_ids_and_without_usage(tmp_path: Path)
     started, said, reasoning, call, result, finished = activity.events
     assert (started.data["request"], started.data["origin"]) == ("Check the page", "unknown")
     assert "initial_message" not in started.data["agent_request"]
-    assert started.data["model"] == "gpt-6.1-sol"
+    assert started.data["model"] == "gpt-6.2-sol"
     assert said.text == "Opening the page."
     assert reasoning.text == "The page is the target."
     assert call.data == {"tool_call_id": "call-1", "tool_name": "bash", "phase": "call"}

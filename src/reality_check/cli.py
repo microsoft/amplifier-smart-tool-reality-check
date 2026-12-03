@@ -160,7 +160,8 @@ def check_software(
         Path, typer.Option("--checks-directory", help="Where checks are kept.")
     ] = DEFAULT_CHECKS_DIRECTORY,
     agent_provider: Annotated[
-        AgentProvider | None, typer.Option("--agent-provider", help="The first installed when omitted.")
+        AgentProvider | None,
+        typer.Option("--agent-provider", help="The first installed one that is signed in when omitted."),
     ] = None,
     model: Annotated[str | None, typer.Option("--model", help="The agent provider's default when omitted.")] = None,
     reasoning_effort: Annotated[

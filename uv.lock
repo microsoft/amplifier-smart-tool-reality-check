@@ -115,16 +115,16 @@ wheels = [
 
 [[package]]
 name = "amplifier-agent"
-version = "0.30.2"
-source = { git = "https://github.com/microsoft/amplifier-agent?subdirectory=packages%2Fpython#74e39115d9821924ab7b01c65c1f448521b6e24e" }
+version = "0.31.0"
+source = { git = "https://github.com/microsoft/amplifier-agent?subdirectory=packages%2Fpython#60804058f0fd82eb70965dd38ad001a95c9397fe" }
 dependencies = [
     { name = "amplifier-agent-engine" },
 ]
 
 [[package]]
 name = "amplifier-agent-engine"
-version = "0.30.2"
-source = { git = "https://github.com/microsoft/amplifier-agent?subdirectory=packages%2Fengine#74e39115d9821924ab7b01c65c1f448521b6e24e" }
+version = "0.31.0"
+source = { git = "https://github.com/microsoft/amplifier-agent?subdirectory=packages%2Fengine#60804058f0fd82eb70965dd38ad001a95c9397fe" }
 dependencies = [
     { name = "amplifier-core" },
     { name = "amplifier-foundation" },
@@ -937,19 +937,6 @@ wheels = [
 ]
 
 [[package]]
-name = "github-copilot-sdk"
-version = "1.0.35"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "httpx" },
-    { name = "pydantic" },
-    { name = "python-dateutil" },
-]
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/d6/1a/9da1f7dcf98bdbe842ce947e91aa16b597081b000d4c97be47073ba5d2a8/github_copilot_sdk-1.0.35-py3-none-any.whl", hash = "sha256:a13f2f791e8531e298d7e2b3e04d0232a10b45c9cd4036bcd83c3d69fd94f29a", size = 1116512, upload-time = "2026-11-18T23:07:11.335Z" },
-]
-
-[[package]]
 name = "google-auth"
 version = "2.63.1"
 source = { registry = "https://pypi.org/simple" }
@@ -1395,6 +1382,19 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/d6/54/cfe61301667036ec958cb99bd3efefba235e65cdeb9c84d24a8293ba1d90/mdurl-0.1.2.tar.gz", hash = "sha256:bb413d29f5eea38f31dd4754dd7377d4465116fb207585f97bf925588687c1ba", size = 8729, upload-time = "2022-08-14T12:40:10.846Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/b3/38/89ba8ad64ae25be8de66a6d463314cf1eb366222074cfda9ee839c56a4b4/mdurl-0.1.2-py3-none-any.whl", hash = "sha256:84008a41e51615a49fc9966191ff91509e3c40b939176e643fd50a5c2196b8f8", size = 9979, upload-time = "2022-08-14T12:40:09.779Z" },
+]
+
+[[package]]
+name = "microsoft-copilot-sdk"
+version = "2.0.3"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "httpx" },
+    { name = "pydantic" },
+    { name = "python-dateutil" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/fb/a3/a409c7b78f9b6946800eee4454b6817320c1b70fcf1eaacbe60284f50ac4/microsoft_copilot_sdk-2.0.3-py3-none-any.whl", hash = "sha256:e2ccadb9da5fbc8982d6d882582455cd316108c8a576df1ab8780dee2d02c2fd", size = 1273482, upload-time = "2026-11-25T17:14:42.909Z" },
 ]
 
 [[package]]
@@ -2039,7 +2039,7 @@ wheels = [
 
 [[package]]
 name = "reality-check"
-version = "0.10.0"
+version = "0.11.0"
 source = { editable = "." }
 default-groups = "all"
 dependencies = [
@@ -2061,7 +2061,7 @@ dependencies = [
 all = [
     { name = "amplifier-agent" },
     { name = "claude-agent-sdk" },
-    { name = "github-copilot-sdk" },
+    { name = "microsoft-copilot-sdk" },
     { name = "openai-codex" },
 ]
 amplifier-agent = [
@@ -2074,7 +2074,7 @@ codex = [
     { name = "openai-codex" },
 ]
 copilot = [
-    { name = "github-copilot-sdk" },
+    { name = "microsoft-copilot-sdk" },
 ]
 
 [package.dev-dependencies]
@@ -2094,9 +2094,9 @@ requires-dist = [
     { name = "digital-twin-universe", git = "https://github.com/microsoft/amplifier-smart-tool-digital-twin-universe" },
     { name = "fastapi", specifier = ">=0.141.1,<1.0.0" },
     { name = "filelock", specifier = ">=4.2.4,<5.0.0" },
-    { name = "github-copilot-sdk", marker = "extra == 'copilot'", specifier = ">=1.0.27,<2.0.0" },
     { name = "jsonschema", specifier = ">=4.26.0,<5.0.0" },
     { name = "mcp", specifier = ">=2.3.0,<3.0.0" },
+    { name = "microsoft-copilot-sdk", marker = "extra == 'copilot'", specifier = ">=2.0.3,<3.0.0" },
     { name = "openai-codex", marker = "extra == 'codex'", specifier = ">=0.163.0,<1.0.0" },
     { name = "platformdirs", specifier = ">=4.13.6,<5.0.0" },
     { name = "psutil", specifier = ">=7.2.2,<8.0.0" },

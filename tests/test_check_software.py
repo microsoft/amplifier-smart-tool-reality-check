@@ -1,6 +1,7 @@
 """Drives check_software with a scripted intelligence, so no agent provider or network is needed."""
 
 from collections.abc import Callable
+from importlib.machinery import ModuleSpec
 import json
 import os
 from pathlib import Path
@@ -30,7 +31,16 @@ from reality_check.capabilities.check_software.record import CHECKS_GITIGNORE, p
 from reality_check.cli import app
 from reality_check.intelligence import interface
 from reality_check.intelligence.schemas import AgentRequest, AgentResult
-from reality_check.schemas import CheckEvent, CheckRecord, CheckTimeoutError, CheckUsage, Image, RealityCheckError
+from reality_check.schemas import (
+    DEFAULT_INTELLIGENCE_MODELS,
+    AgentProvider,
+    CheckEvent,
+    CheckRecord,
+    CheckTimeoutError,
+    CheckUsage,
+    Image,
+    RealityCheckError,
+)
 
 REQUEST = "Check that notes.md is followed and the page shows a button labelled Go"
 
@@ -94,7 +104,7 @@ async def test_a_check_streams_its_events_and_ends_with_the_agent_s_report(works
     assert [CheckEvent.model_validate_json(line) for line in lines] == events
     assert [event.id for event in events] == list(range(1, len(lines) + 1))
     record = CheckRecord.model_validate_json((run.directory / "check.json").read_text(encoding="utf-8"))
-    assert (record.status, record.session_id, record.model) == ("done", SESSION, "gpt-6.1-sol")
+    assert (record.status, record.session_id, record.model) == ("done", SESSION, "gpt-6.2-sol")
 
     request = fake.runs[0].request
     assert request.workspace is not None
@@ -831,6 +841,142 @@ async def test_a_crashed_check_resumes_and_a_live_one_refuses_a_second_process(t
     assert (await resumed.result()).status == "done"
     assert fake.runs[0].request.resume == SESSION
     assert running.value.code == "check-running"
+
+
+class SignedIn(FakeIntelligence):
+    """An agent provider's implementation that counts its preflights, which fail when it is not signed in."""
+
+    def __init__(self, agent_provider: AgentProvider, signed_in: bool) -> None:
+        super().__init__(finishes())
+        self.agent_provider = agent_provider
+        self.signed_in = signed_in
+        self.preflights = 0
+
+    def preflight(self) -> None:
+        self.preflights += 1
+        if not self.signed_in:
+            raise RealityCheckError(
+                f"{self.agent_provider}-not-signed-in",
+                f"{self.agent_provider} is not signed in.",
+                f"Sign in to {self.agent_provider}.",
+            )
+
+
+def installed_signed_in(
+    monkeypatch: pytest.MonkeyPatch, signed_in: dict[AgentProvider, bool]
+) -> dict[AgentProvider, list[SignedIn]]:
+    """Have only the agent providers in `signed_in` installed, each signed in or not, and keep what each made."""
+    modules = {interface.SDK_MODULES[agent_provider] for agent_provider in signed_in}
+    made: dict[AgentProvider, list[SignedIn]] = {agent_provider: [] for agent_provider in signed_in}
+
+    def find_spec(name: str) -> ModuleSpec | None:
+        return ModuleSpec(name, None) if name in modules else None
+
+    def resolve(agent_provider: AgentProvider, model: str | None = None) -> SignedIn:
+        made[agent_provider].append(SignedIn(agent_provider, signed_in[agent_provider]))
+        return made[agent_provider][-1]
+
+    monkeypatch.setattr(interface, "find_spec", find_spec)
+    monkeypatch.setattr(interface, "resolve_intelligence", resolve)
+    return made
+
+
+@pytest.mark.parametrize(
+    ("signed_in", "used"),
+    [
+        ({"copilot": True, "amplifier-agent": True, "codex": True}, "copilot"),
+        ({"copilot": False, "amplifier-agent": True, "codex": True}, "amplifier-agent"),
+        ({"amplifier-agent": False, "codex": False, "claude": True}, "claude"),
+    ],
+)
+async def test_without_an_agent_provider_named_the_first_installed_that_is_signed_in_runs_the_check(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, signed_in: dict[AgentProvider, bool], used: AgentProvider
+) -> None:
+    made = installed_signed_in(monkeypatch, signed_in)
+
+    run = await lib.check_software(REQUEST, checks_directory=tmp_path)
+    events = await collect(run)
+
+    expected = (used, DEFAULT_INTELLIGENCE_MODELS[used])
+    assert (record_of(run).agent_provider, record_of(run).model) == expected
+    assert (events[0].data["agent_provider"], events[0].data["model"]) == expected
+    assert events[-1].data["status"] == "done"
+    order = list(signed_in)
+    tried = order[: order.index(used) + 1]
+    assert {agent_provider: [fake.preflights for fake in fakes] for agent_provider, fakes in made.items()} == {
+        agent_provider: [1] if agent_provider in tried else [] for agent_provider in signed_in
+    }
+    assert len(made[used][0].runs) == 1
+
+
+async def test_a_named_agent_provider_that_is_not_signed_in_raises_its_own_error(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    made = installed_signed_in(monkeypatch, {"copilot": False, "amplifier-agent": True})
+
+    with pytest.raises(RealityCheckError) as failure:
+        await lib.check_software(REQUEST, checks_directory=tmp_path / "checks", agent_provider="copilot")
+
+    assert failure.value.code == "copilot-not-signed-in"
+    assert made["amplifier-agent"] == []
+    assert not (tmp_path / "checks").exists()
+
+
+async def test_a_model_named_alone_stays_with_the_first_installed_agent_provider(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    made = installed_signed_in(monkeypatch, {"copilot": False, "amplifier-agent": True})
+
+    with pytest.raises(RealityCheckError) as failure:
+        await lib.check_software(REQUEST, checks_directory=tmp_path / "checks", model="gpt-6.2-sol")
+
+    assert failure.value.code == "copilot-not-signed-in"
+    assert made["amplifier-agent"] == []
+
+
+async def test_the_one_installed_agent_provider_not_signed_in_raises_its_own_error(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    installed_signed_in(monkeypatch, {"codex": False})
+
+    with pytest.raises(RealityCheckError) as failure:
+        await lib.check_software(REQUEST, checks_directory=tmp_path / "checks")
+
+    assert failure.value.code == "codex-not-signed-in"
+    assert not (tmp_path / "checks").exists()
+
+
+async def test_several_installed_and_none_signed_in_raises_one_error_naming_each(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    installed_signed_in(monkeypatch, {"copilot": False, "codex": False, "claude": False})
+
+    with pytest.raises(RealityCheckError) as failure:
+        await lib.check_software(REQUEST, checks_directory=tmp_path / "checks")
+
+    assert failure.value.code == "no-agent-provider-ready"
+    assert failure.value.message == (
+        "No installed agent provider is ready. copilot: copilot is not signed in. codex: codex is not signed in. "
+        "claude: claude is not signed in."
+    )
+    assert failure.value.remedy == (
+        "Set up one of them. copilot: Sign in to copilot. codex: Sign in to codex. claude: Sign in to claude."
+    )
+    assert not (tmp_path / "checks").exists()
+
+
+async def test_a_resumed_check_stays_on_its_agent_provider_when_it_is_not_signed_in(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    first = await lib.check_software(REQUEST, checks_directory=tmp_path, intelligence=FakeIntelligence(finishes()))
+    await first.result()
+    made = installed_signed_in(monkeypatch, {"copilot": False, "amplifier-agent": True})
+
+    with pytest.raises(RealityCheckError) as failure:
+        await lib.check_software("Go on.", resume=first.check_id, checks_directory=tmp_path)
+
+    assert failure.value.code == "copilot-not-signed-in"
+    assert made["amplifier-agent"] == []
 
 
 async def test_detach_with_an_intelligence_is_refused(tmp_path: Path) -> None:

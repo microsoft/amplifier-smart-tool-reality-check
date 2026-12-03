@@ -10,9 +10,9 @@ AgentProvider = Literal["copilot", "amplifier-agent", "codex", "claude"]
 AGENT_PROVIDERS: tuple[AgentProvider, ...] = ("copilot", "amplifier-agent", "codex", "claude")
 
 DEFAULT_INTELLIGENCE_MODELS: dict[AgentProvider, str] = {
-    "copilot": "gpt-6.1-sol",
-    "amplifier-agent": "openai/gpt-6.1-sol",
-    "codex": "gpt-6.1-sol",
+    "copilot": "gpt-6.2-sol",
+    "amplifier-agent": "openai/gpt-6.2-sol",
+    "codex": "gpt-6.2-sol",
     "claude": "claude-opus-5-5",
 }
 DEFAULT_INTELLIGENCE_REASONING_EFFORT: ReasoningEffort = "medium"
@@ -139,6 +139,20 @@ INTELLIGENCE_MODELS: tuple[IntelligenceModel, ...] = (
     ),
     IntelligenceModel(
         agent_provider="amplifier-agent",
+        id="openai/gpt-6.2-sol",
+        label="GPT-6.2 Sol",
+        reasoning_efforts=ALL_EFFORTS,
+        vision=True,
+    ),
+    IntelligenceModel(
+        agent_provider="amplifier-agent",
+        id="openai/gpt-6.2-astra",
+        label="GPT-6.2 Astra",
+        reasoning_efforts=ALL_EFFORTS,
+        vision=True,
+    ),
+    IntelligenceModel(
+        agent_provider="amplifier-agent",
         id="openai/gpt-6.1-sol",
         label="GPT-6.1 Sol",
         reasoning_efforts=ALL_EFFORTS,
@@ -219,7 +233,9 @@ class IntelligenceModels(BaseModel):
     """The models a check can run on, each with its reasoning efforts."""
 
     models: list[IntelligenceModel] = Field(description="Those of the agent providers that are installed")
-    default: IntelligenceChoice = Field(description="What `check_software` runs with when given none")
+    default: IntelligenceChoice = Field(
+        description="What `check_software` runs with when given none and that agent provider is signed in"
+    )
 
 
 # endregion

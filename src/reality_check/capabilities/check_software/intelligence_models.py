@@ -18,7 +18,7 @@ from reality_check.schemas import (
 
 def list_intelligence_models() -> IntelligenceModels:
     """The models of the installed agent providers, each with its reasoning efforts, and what runs when given none."""
-    # The one `check_software` picks when given no agent provider.
+    # The one `check_software` picks when given no agent provider and it is signed in; nothing here asks for a sign-in.
     provider = next((candidate for candidate in AGENT_PROVIDERS if installed(candidate)), AGENT_PROVIDERS[0])
     model = DEFAULT_INTELLIGENCE_MODELS[provider]
     return IntelligenceModels(

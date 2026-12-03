@@ -16,8 +16,9 @@ from copilot import (
     CopilotSession,
     MCPServerConfig,
     MCPStdioServerConfig,
-    ModelInfo,
+    Model,
     PermissionHandler,
+    RuntimeConnection,
     Tool,
     ToolInvocation,
     ToolResult,
@@ -216,39 +217,44 @@ class CopilotRun:
     def _session_options(self) -> dict[str, Any]:
         request = self._request
         fusion = FUSION_FEATURE_FLAGS.get(request.model)
+        github: dict[str, Any] = {"telemetry_enabled": False}
         options: dict[str, Any] = {
             "model": request.model if fusion is None else AUTO_MODEL,
-            "on_permission_request": PermissionHandler.approve_all,
-            "skip_custom_instructions": True,
-            "enable_session_telemetry": False,
-            "on_event": self._on_event,
+            "permissions": {"on_request": PermissionHandler.approve_all},
+            "instructions": {"skip_custom_instructions": True},
+            "github": github,
+            "events": {"on_event": self._on_event},
         }
         if fusion is not None:
             # The SDK types the tier as an enum, but sends the payload through plain json, which takes only the string.
-            options["capi"] = {"auto_tier": request.model}
-            options["feature_flags"] = fusion
+            github["capi"] = {"auto_tier": request.model}
+            options["experiments"] = {"flags": fusion}
         if request.reasoning_effort is not None:
-            options["reasoning_effort"] = request.reasoning_effort
+            options["inference"] = {"reasoning_effort": request.reasoning_effort}
         if request.session_directory is not None:
             # The session's whole state is kept there, and resumed only from there.
             options["config_directory"] = str(request.session_directory)
         if request.workspace is not None:
             options["working_directory"] = str(request.workspace.path)
         if request.mcp_servers:
-            options["mcp_servers"] = {name: mcp_server_config(server) for name, server in request.mcp_servers.items()}
+            options["mcp"] = {
+                "servers": {name: mcp_server_config(server) for name, server in request.mcp_servers.items()}
+            }
         if request.skill_directories:
-            options["skill_directories"] = [str(directory) for directory in request.skill_directories]
+            options["skills"] = {"directories": [str(directory) for directory in request.skill_directories]}
         if request.output_schema is not None:
-            options["tools"] = [
-                Tool(
-                    name=SUBMIT_TOOL,
-                    description="Submit your final answer. Call it exactly once, when you are done.",
-                    parameters=request.output_schema,
-                    handler=self._capture,
-                    skip_permission=True,
-                    is_terminal=True,
-                )
-            ]
+            options["tools"] = {
+                "definitions": [
+                    Tool(
+                        name=SUBMIT_TOOL,
+                        description="Submit your final answer. Call it exactly once, when you are done.",
+                        parameters=request.output_schema,
+                        handler=self._capture,
+                        skip_permission=True,
+                        is_terminal=True,
+                    )
+                ]
+            }
         return options
 
     def _capture(self, invocation: ToolInvocation) -> ToolResult:
@@ -337,7 +343,7 @@ class CopilotIntelligence:
     """Runs agents through a Copilot CLI runtime on this machine, signed in as the GitHub CLI's user."""
 
     def __init__(self) -> None:
-        self.implementation = f"copilot-sdk {version('github-copilot-sdk')}"
+        self.implementation = f"copilot-sdk {version('microsoft-copilot-sdk')}"
         self.steering: Steering = "mid-turn"
         self._token: str | None = None
 
@@ -350,7 +356,10 @@ class CopilotIntelligence:
         variables = agent_environment(request)
         # A given environment is the runtime's whole environment, not one merged over this process's.
         environment = {**os.environ, **variables} if variables else None
-        client = CopilotClient(working_directory=working_directory, github_token=token, env=environment)
+        # The runtime runs in a process of its own, so one that crashes does not end the check; only a spawned runtime
+        # takes a working directory and environment.
+        runtime = RuntimeConnection.for_spawned_stdio(working_directory=working_directory, env=environment)
+        client = CopilotClient(mode="coding-agent", runtime=runtime, github={"token": token})
         try:
             await client.start()
             # From the run's own client, so the account's models are known without starting another runtime.
@@ -392,7 +401,7 @@ class CopilotIntelligence:
         return self._token
 
 
-def copilot_model_problem(models: list[ModelInfo], request: AgentRequest) -> RealityCheckError | None:
+def copilot_model_problem(models: list[Model], request: AgentRequest) -> RealityCheckError | None:
     """Why this Copilot account cannot run the request's model as asked, or None when it can.
 
     The runtime runs another model in place of one it does not know, without saying so.
@@ -418,7 +427,8 @@ def copilot_model_problem(models: list[ModelInfo], request: AgentRequest) -> Rea
             remedy="Pass one it takes, or leave the reasoning effort out for its default.",
         )
     # The runtime lists no vision for `auto`, yet its Fusion tiers are shown images.
-    if request.images and not fusion and not model.capabilities.supports.vision:
+    supports = model.capabilities.supports
+    if request.images and not fusion and not (supports is not None and supports.vision):
         return RealityCheckError(
             code="model-without-vision",
             message=f"{request.model} on Copilot cannot be shown images.",

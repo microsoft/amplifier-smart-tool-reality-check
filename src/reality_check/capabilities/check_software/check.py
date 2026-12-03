@@ -71,7 +71,13 @@ from reality_check.capabilities.check_software.registry import register_project
 from reality_check.capabilities.computer_use.prepare import ComputerUse, NotInstalled, prepare_computer_use
 from reality_check.capabilities.computer_use.target import Unavailable
 from reality_check.core.skill import DISTRIBUTION, skill_directory
-from reality_check.intelligence.interface import AgentRun, Intelligence, resolve_agent_provider, select_intelligence
+from reality_check.intelligence.interface import (
+    AgentRun,
+    Intelligence,
+    first_ready_intelligence,
+    resolve_agent_provider,
+    select_intelligence,
+)
 from reality_check.intelligence.schemas import IMAGE_MEDIA_TYPES, AgentEvent, AgentRequest, AgentResult, HostWorkspace
 from reality_check.processes import CHECK_ID_VARIABLE, describe
 from reality_check.schemas import (
@@ -760,16 +766,23 @@ async def _start(
             "without resume.",
         )
     injected = intelligence is not None
-    if not injected:
-        agent_provider = resolve_agent_provider(agent_provider)
-    provider: AgentProvider = agent_provider or AGENT_PROVIDERS[0]
-    intelligence, model = select_intelligence(intelligence, provider, model, DEFAULT_INTELLIGENCE_MODELS)
+    # With nothing named, the agent provider picked is one whose preflight passed, so it is not run again. A model
+    # named alone stays with the first installed agent provider, since a model's name means little on another.
+    ready = not injected and agent_provider is None and model is None
+    if ready:
+        intelligence, provider, model = first_ready_intelligence(DEFAULT_INTELLIGENCE_MODELS)
+    else:
+        if not injected:
+            agent_provider = resolve_agent_provider(agent_provider)
+        provider = agent_provider or AGENT_PROVIDERS[0]
+        intelligence, model = select_intelligence(intelligence, provider, model, DEFAULT_INTELLIGENCE_MODELS)
     if injected:
         # An injected implementation chooses its own models.
         effort = DEFAULT_INTELLIGENCE_REASONING_EFFORT if reasoning_effort is None else reasoning_effort
     else:
         effort = require_allowed(provider, model, reasoning_effort, shown)
-    intelligence.preflight()
+    if not ready:
+        intelligence.preflight()
 
     recent = await asyncio.to_thread(newest_records, root, MAX_RECENT_CHECKS) if resumed is None else []
     check_id, directory = _new_check_directory(root)

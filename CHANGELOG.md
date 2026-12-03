@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.11.0 (2026-12-03)
+
 - Breaking: `check_software` takes images as `Image(name=..., data=...)` instead of paths. `--image PATH` is unchanged.
 - Breaking: `list_checks` returns a `CheckList` with `checks` and `unreadable`, the checks it cannot read. `list-checks` prints it as a JSON object instead of a list.
 - Breaking: a check that ends without a report fails with `no-report` instead of ending `done`.
@@ -11,6 +13,15 @@
 - If Copilot SDK does not start, the error also points to other possible issues.
 - With the `codex` agent provider, a check no longer copies its skills into the project's `.agents/skills`. Codex reads them where they are.
 - `install` reports `browsers_directory` for the browser: the folder that holds Chrome for Testing when it had to get one.
+- Breaking: the `copilot` extra installs `microsoft-copilot-sdk` 2.x. It replaces `github-copilot-sdk` 1.x, which is deprecated. The two SDKs cannot be in one environment: both install with no error, and one of them stops working.
+  - Most installs need no action. `uv tool install` replaces the old SDK. Amplifier Agent with OpenAI or Anthropic models uses neither SDK.
+  - A project that needs the old SDK, such as one that installs `amplifier-agent[github-copilot]`, has three options:
+    - Use reality-check as a tool (`uv tool install`), which keeps it in an environment of its own.
+    - Install reality-check without the `copilot` extra, and name the agent provider on each check, for example `--agent-provider amplifier-agent`.
+    - Stay on reality-check 0.10.0.
+- Updated Amplifier Agent to 0.31.0.
+- The default model is `gpt-6.2-sol` for `copilot` and `codex`, and `openai/gpt-6.2-sol` for `amplifier-agent`. `openai/gpt-6.2-sol` and `openai/gpt-6.2-astra` are new in the `amplifier-agent` model list.
+- With no agent provider and no model named, a check runs on the first installed agent provider that is signed in. Before, it failed when the first installed one was not signed in. When none is signed in, the error `no-agent-provider-ready` names each one and what to do.
 - Updated docs.
 
 ## 0.10.0 (2026-11-30)

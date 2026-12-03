@@ -1,7 +1,7 @@
 ---
 smart_tool_format: 1
 name: reality-check
-version: 0.10.0
+version: 0.11.0
 description: >-
   Checks that an app works the way a real user would experience it, on your machine, in a Digital Twin Universe, or in one it sets up for you, and returns evidence for every finding. Use after an agent builds a feature or fix, when passing tests are not enough evidence that a user can do what they came to do
 use_cases:
@@ -92,9 +92,9 @@ Not for unit tests, load testing, or security testing.
 ## Prerequisites
 
 Deterministic capabilities need only `uv`. Model-backed capabilities run through an agent
-provider, the first installed of `copilot`, `amplifier-agent`, `codex`, and `claude`. Each is an
-extra of the package of the same name, and `[all]` brings every one; signing in alone does not
-install it:
+provider, the first installed and signed in of `copilot`, `amplifier-agent`, `codex`, and
+`claude`. Each is an extra of the package of the same name, and `[all]` brings every one; signing
+in alone does not install it:
 
 - `copilot`: GitHub Copilot, signed in as the GitHub CLI's user. `gh` must be installed and
   `gh auth login` completed with an account that has a Copilot subscription.

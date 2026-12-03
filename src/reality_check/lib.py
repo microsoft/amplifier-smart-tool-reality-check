@@ -214,7 +214,7 @@ def app_view() -> str:
 
 
 def list_intelligence_models() -> IntelligenceModels:
-    """The models a check runs on, each with its reasoning efforts, and what runs when given none."""
+    """The models a check runs on, each with its reasoning efforts, and what runs when given none if it is signed in."""
     return intelligence_models.list_intelligence_models()
 
 

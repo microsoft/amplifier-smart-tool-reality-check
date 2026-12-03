@@ -12,7 +12,15 @@ import pytest
 
 pytest.importorskip("copilot")
 
-from copilot import ModelCapabilities, ModelInfo, ModelLimits, ModelSupports, PermissionHandler, Tool, ToolInvocation
+from copilot import (
+    Model,
+    ModelCapabilities,
+    ModelCapabilitiesLimits,
+    ModelCapabilitiesSupports,
+    PermissionHandler,
+    Tool,
+    ToolInvocation,
+)
 from copilot.session_events import (
     AssistantMessageData,
     AssistantReasoningData,
@@ -36,12 +44,12 @@ from reality_check.schemas import RealityCheckError
 SESSION = "fake-session"
 
 
-def model_info(model_id: str, efforts: list[str] | None, vision: bool = True) -> ModelInfo:
-    supports = ModelSupports(vision=vision, reasoning_effort=efforts is not None)
-    return ModelInfo(
+def model_info(model_id: str, efforts: list[str] | None, vision: bool = True) -> Model:
+    supports = ModelCapabilitiesSupports(vision=vision, reasoning_effort=efforts is not None)
+    return Model(
         id=model_id,
         name=model_id,
-        capabilities=ModelCapabilities(supports=supports, limits=ModelLimits()),
+        capabilities=ModelCapabilities(supports=supports, limits=ModelCapabilitiesLimits()),
         supported_reasoning_efforts=efforts,
     )
 
@@ -72,7 +80,7 @@ class FakeSession:
         self.session_id = session_id
         self._world = world
         self.options = options
-        self._on_event: Callable[[SessionEvent], None] = options["on_event"]
+        self._on_event: Callable[[SessionEvent], None] = options["events"]["on_event"]
 
     def emit(self, *events: SessionEvent) -> None:
         for each in events:
@@ -101,7 +109,7 @@ def submits(arguments: dict[str, Any] | None, text: str = "") -> Script:
 
     def script(session: FakeSession) -> None:
         if arguments is not None:
-            tool: Tool = session.options["tools"][0]
+            tool: Tool = session.options["tools"]["definitions"][0]
             assert tool.handler is not None
             tool.handler(ToolInvocation(tool_name=tool.name, arguments=arguments))
         session.emit(*([message(text)] if text else []), idle())
@@ -128,9 +136,10 @@ class FakeWorld:
         self.failure: Exception | None = None
         self.environments: list[dict[str, str] | None] = []
 
-    def client(self, working_directory: str | None, github_token: str, env: dict[str, str] | None) -> Any:
+    def client(self, mode: str, runtime: Any, github: dict[str, Any]) -> Any:
         world = self
-        self.environments.append(env)
+        assert (mode, github, runtime.path) == ("coding-agent", {"token": "token"}, None)
+        self.environments.append(runtime.env)
 
         class Client:
             async def start(self) -> None:
@@ -139,7 +148,7 @@ class FakeWorld:
             async def stop(self) -> None:
                 world.stopped += 1
 
-            async def list_models(self) -> list[ModelInfo]:
+            async def list_models(self) -> list[Model]:
                 world.calls.append("list_models")
                 return MODELS
 
@@ -207,13 +216,13 @@ async def test_a_session_gets_the_workspace_mcp_servers_and_skills_and_keeps_the
     assert "available_tools" not in options
     assert "tools" not in options
     assert options["model"] == "gpt-6.1-sol"
-    assert options["reasoning_effort"] == "max"
+    assert options["inference"] == {"reasoning_effort": "max"}
     assert options["working_directory"] == str(tmp_path)
-    assert options["on_permission_request"] is PermissionHandler.approve_all
-    assert options["skip_custom_instructions"] is True
-    assert options["enable_session_telemetry"] is False
-    assert options["skill_directories"] == [str(tmp_path / "skills")]
-    assert options["mcp_servers"] == {
+    assert options["permissions"] == {"on_request": PermissionHandler.approve_all}
+    assert options["instructions"] == {"skip_custom_instructions": True}
+    assert options["github"] == {"telemetry_enabled": False}
+    assert options["skills"] == {"directories": [str(tmp_path / "skills")]}
+    assert options["mcp"]["servers"] == {
         "dtu": {
             "type": "stdio",
             "command": "dtu",
@@ -389,8 +398,8 @@ async def test_an_output_schema_adds_a_terminal_submit_tool_beside_the_built_in_
     assert result.text == "Graded."
     assert result.error is None
     options = fake.options[0]
-    assert "available_tools" not in options
-    [tool] = options["tools"]
+    assert "available_tools" not in options["tools"]
+    [tool] = options["tools"]["definitions"]
     assert (tool.name, tool.parameters, tool.is_terminal, tool.skip_permission) == ("submit", SCHEMA, True, True)
 
 
@@ -500,9 +509,9 @@ async def test_the_session_directory_is_the_config_directory_on_create_and_resum
 
     created, resumed = fake.options
     assert created["config_directory"] == str(tmp_path / "session")
-    assert created["reasoning_effort"] == "medium"
+    assert created["inference"] == {"reasoning_effort": "medium"}
     assert resumed["config_directory"] == str(tmp_path / "again")
-    assert "reasoning_effort" not in resumed
+    assert "inference" not in resumed
     assert fake.resumed == [SESSION]
 
 
@@ -522,17 +531,17 @@ async def test_a_copilot_fusion_tier_runs_on_auto_with_its_tier_and_flags_on_cre
     ).result()
 
     created, resumed = fake.options
-    assert (created["model"], created["capi"], created["feature_flags"]) == (
+    assert (created["model"], created["github"]["capi"], created["experiments"]) == (
         "auto",
         {"auto_tier": "hydrafusion"},
-        {"DYNAMIC_AUTO_TIERS": True},
+        {"flags": {"DYNAMIC_AUTO_TIERS": True}},
     )
-    assert (resumed["model"], resumed["capi"], resumed["feature_flags"]) == (
+    assert (resumed["model"], resumed["github"]["capi"], resumed["experiments"]) == (
         "auto",
         {"auto_tier": "hydrafusion-max"},
-        {"DYNAMIC_AUTO_TIERS": True, "HYDRAFUSION_PLAN_V2": True},
+        {"flags": {"DYNAMIC_AUTO_TIERS": True, "HYDRAFUSION_PLAN_V2": True}},
     )
-    assert "reasoning_effort" not in created
+    assert "inference" not in created
 
 
 @pytest.mark.parametrize(

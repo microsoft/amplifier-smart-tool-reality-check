@@ -23,4 +23,4 @@ None.
 JSON with `models`, each with `agent_provider`, `id` (pass it as `--model`), `label`,
 `reasoning_efforts` (pass one as `--reasoning-effort`; empty when the model takes none, so leave it
 out), and `vision` (whether it can be given `--image`), and `default`, the `agent_provider`, `model`,
-and `reasoning_effort` a check runs with when given none.
+and `reasoning_effort` a check runs with when given none and that agent provider is signed in.

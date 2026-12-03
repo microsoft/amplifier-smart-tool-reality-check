@@ -68,7 +68,7 @@ Checks take at least a few minutes, with more complex or generic asks possibly t
 - When a check runs longer than it should, steer it to finish:
   `reality-check steer-check --check-id <check id> --message "Finish up and report what you checked"`.
 - The model and reasoning effort are a way to trade off quality for time and cost. A faster model or a lower
-  effort suits a narrow check, such as `gpt-6.1-terra` rather than `gpt-6.1-sol`,
+  effort suits a narrow check, such as `gpt-6.1-terra` rather than `gpt-6.2-sol`,
   `claude-sonnet-5-5` rather than `claude-opus-5-5`, or `--reasoning-effort low`.
   On copilot, `balance`, `hydrafusion`, and `hydrafusion-max` run Copilot Fusion Standard, High, and
   Max, which pick the models for each turn and whether others review it; they take no reasoning
@@ -96,10 +96,11 @@ Checks take at least a few minutes, with more complex or generic asks possibly t
   Without it, the agent destroys what it launched. It never destroys what it did not start.
 - `--checks-directory PATH`: where checks are kept, default `.agents/reality-check` relative to
   the working directory.
-- `--agent-provider copilot|amplifier-agent|codex|claude`: the first installed when omitted,
-  `copilot` first; on `--resume`, the resumed check's.
+- `--agent-provider copilot|amplifier-agent|codex|claude`: the first installed one that is signed
+  in when omitted, `copilot` first; on `--resume`, the resumed check's.
 - `--model MODEL`: the agent provider's default when omitted. Only the models
-  `reality-check list-intelligence-models` lists run.
+  `reality-check list-intelligence-models` lists run. Name `--agent-provider` with it; without one,
+  the model runs on the first installed agent provider.
 - `--reasoning-effort low|medium|high|xhigh|max`: `medium` when omitted, and none for a model that
   takes none, such as `auto`.
 - `--timeout-seconds N`: how long the check may run; no limit when omitted.

@@ -83,11 +83,13 @@ See the [CLI reference](docs/02-cli.md) for every flag and the [library referenc
 
 Prerequisites:
 - [uv](https://docs.astral.sh/uv/getting-started/installation/)
-- At least one agent provider to run checks:
+- At least one agent provider to run checks. A check uses the first one below that is installed and signed in, or the one `--agent-provider` names:
   - `copilot`: [GitHub CLI](https://cli.github.com/) signed in to an account with a [GitHub Copilot subscription](https://github.com/github/copilot-cli#prerequisites).
   - `amplifier-agent`: the model provider's credentials, for instance `OPENAI_API_KEY` for the default `openai/...` models. See [providers](https://github.com/microsoft/amplifier-agent/blob/main/docs/providers.md).
   - `codex`: the [Codex CLI](https://github.com/openai/codex) signed in with ChatGPT or an API key. See [authentication](https://developers.openai.com/codex/auth).
   - `claude`: `ANTHROPIC_API_KEY`, or any of its other supported modes of [authentication](https://code.claude.com/docs/en/agent-sdk/quickstart).
+- [Docker](https://docs.docker.com/get-started/get-docker/), to check software in a Digital Twin Universe.
+- [Node.js](https://nodejs.org/) 22.20 or later, for the `npx skills` commands.
 
 (Optional) Install the Smart Tools skill so your agent knows about Smart Tools: `npx skills add microsoft/amplifier-smart-tools`
 
@@ -95,10 +97,10 @@ Install the agent skill and the tool:
 
 ```bash
 # Install the Agent Skill so your agent knows about it.
-npx skills add microsoft/amplifier-smart-tool-reality-check#v0.10.0
+npx skills add microsoft/amplifier-smart-tool-reality-check#v0.11.0
 # If that fails, copy this repository's skills/reality-check folder into your agent's skills folder.
 # Choose the provider(s) you want: [all], [copilot], [amplifier-agent], [codex], or [claude]
-uv tool install "reality-check[all] @ git+https://github.com/microsoft/amplifier-smart-tool-reality-check@v0.10.0"
+uv tool install "reality-check[all] @ git+https://github.com/microsoft/amplifier-smart-tool-reality-check@v0.11.0"
 # Once, to give checks everything they can use
 reality-check install
 # If your agent shows MCP Apps, register `reality-check mcp` as its MCP server to see checks in the chat.
@@ -108,7 +110,7 @@ reality-check install
 To use it as a library:
 
 ```bash
-uv add "reality-check[all] @ git+https://github.com/microsoft/amplifier-smart-tool-reality-check@v0.10.0"
+uv add "reality-check[all] @ git+https://github.com/microsoft/amplifier-smart-tool-reality-check@v0.11.0"
 ```
 
 To uninstall:

@@ -6,7 +6,12 @@ from importlib.metadata import version
 import pytest
 
 from reality_check.intelligence import interface
-from reality_check.intelligence.interface import AgentRun, resolve_agent_provider, select_intelligence
+from reality_check.intelligence.interface import (
+    AgentRun,
+    first_ready_intelligence,
+    resolve_agent_provider,
+    select_intelligence,
+)
 from reality_check.intelligence.schemas import AgentRequest, Steering
 from reality_check.schemas import AGENT_PROVIDERS, DEFAULT_INTELLIGENCE_MODELS, AgentProvider, RealityCheckError
 
@@ -83,3 +88,35 @@ def test_an_injected_intelligence_wins_and_needs_no_agent_provider_installed(mon
         DEFAULT_INTELLIGENCE_MODELS[AGENT_PROVIDERS[-1]],
     )
     assert select_intelligence(fake, None, "some-model", DEFAULT_INTELLIGENCE_MODELS) == (fake, "some-model")
+
+
+class NotSignedIn(FakeIntelligence):
+    def preflight(self) -> None:
+        raise RealityCheckError("gh-not-signed-in", "The GitHub CLI is not signed in.", "Run `gh auth login`.")
+
+
+def test_an_agent_provider_that_is_not_ready_is_passed_over_for_the_next_with_its_default_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    only_installed(monkeypatch, "copilot", "amplifier-agent")
+    tried: list[tuple[AgentProvider, str | None]] = []
+    ready = FakeIntelligence()
+
+    def resolve(agent_provider: AgentProvider, model: str | None = None) -> FakeIntelligence:
+        tried.append((agent_provider, model))
+        return NotSignedIn() if agent_provider == "copilot" else ready
+
+    monkeypatch.setattr(interface, "resolve_intelligence", resolve)
+
+    default = DEFAULT_INTELLIGENCE_MODELS["amplifier-agent"]
+    assert first_ready_intelligence(DEFAULT_INTELLIGENCE_MODELS) == (ready, "amplifier-agent", default)
+    assert tried == [("copilot", DEFAULT_INTELLIGENCE_MODELS["copilot"]), ("amplifier-agent", default)]
+
+
+def test_with_none_installed_no_agent_provider_is_raised(monkeypatch: pytest.MonkeyPatch) -> None:
+    only_installed(monkeypatch)
+
+    with pytest.raises(RealityCheckError) as failure:
+        first_ready_intelligence(DEFAULT_INTELLIGENCE_MODELS)
+
+    assert failure.value.code == "no-agent-provider"

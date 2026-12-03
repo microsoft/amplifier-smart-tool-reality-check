@@ -170,7 +170,7 @@ An update tries each new major version that its peers allow, and keeps it when t
 ##### Finish
 
 1. Run `prek run --all-files` and `uv run pytest`; both must pass.
-1. Only when an agent SDK moves to a new major version (a 0.x minor counts, except for `openai-codex`, whose versions each pin the Codex CLI release of the same number), run one [evaluation](../evaluations/README.md) task on each provider whose SDK did, all at the same time. They are too slow for minor and patch bumps. `copilot` covers `github-copilot-sdk`, `codex` covers `openai-codex`, `claude` covers `claude-agent-sdk`, and `amplifier-agent` covers `amplifier-agent`. Each run must complete, with a score in line with that provider's earlier runs of the task. The runs install reality-check as a user does, so they test the newest versions the `pyproject.toml` ranges allow, not `uv.lock`.
+1. Only when an agent SDK moves to a new major version (a 0.x minor counts, except for `openai-codex`, whose versions each pin the Codex CLI release of the same number), run one [evaluation](../evaluations/README.md) task on each provider whose SDK did, all at the same time. They are too slow for minor and patch bumps. `copilot` covers `microsoft-copilot-sdk`, `codex` covers `openai-codex`, `claude` covers `claude-agent-sdk`, and `amplifier-agent` covers `amplifier-agent`. Each run must complete, with a score in line with that provider's earlier runs of the task. The runs install reality-check as a user does, so they test the newest versions the `pyproject.toml` ranges allow, not `uv.lock`.
 
    ```bash
    for provider in <provider-1> <provider-2>; do
