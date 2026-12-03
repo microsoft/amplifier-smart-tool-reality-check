@@ -161,11 +161,15 @@ def test_the_short_form_cuts_every_long_string_but_the_report_and_marks_its_line
     )
     nested = CheckEvent(id=64, check_id="c", kind="steered", text=long, data={"a": [{"b": long}], "n": 3})
     finished = CheckEvent(id=9, check_id="c", kind="finished", data={"report": long, "next": long})
+    timed_out = CheckEvent(
+        id=10, check_id="c", kind="failed", data={"message": long, "result": {"report": long, "next": long}}
+    )
     marker = f"{'y' * 500}...[cut at 500 of 3,319 chars; full: line 64 of events.jsonl]"
 
     short_started = brief(started)
     short_nested = brief(nested)
     short_finished = brief(finished)
+    short_timed_out = brief(timed_out)
 
     assert brief(CheckEvent(id=2, check_id="c", kind="usage", data={"model": "m"})) is None
     assert brief(CheckEvent(id=2, check_id="c", kind="usage"), truncate=False) is None
@@ -177,6 +181,10 @@ def test_the_short_form_cuts_every_long_string_but_the_report_and_marks_its_line
     assert short_finished is not None
     assert short_finished.data["report"] == long
     assert short_finished.data["next"].endswith("full: line 9 of events.jsonl]")
+    assert short_timed_out is not None
+    assert short_timed_out.data["result"]["report"] == long
+    assert short_timed_out.data["result"]["next"].endswith("full: line 10 of events.jsonl]")
+    assert short_timed_out.data["message"].endswith("full: line 10 of events.jsonl]")
     assert brief(nested, truncate=False) == nested
 
 

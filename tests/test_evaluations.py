@@ -387,10 +387,16 @@ class _Listing(Environment):
 
 
 def test_an_installed_run_finds_the_checks_the_agent_ran() -> None:
-    listed = [
-        {"check_id": "c1", "project": {"root": "/home/user/project", "checks_directory": "/p/.agents/reality-check"}},
-        {"check_id": "c2", "project": {"root": "/tmp/x", "checks_directory": "/tmp/x/checks"}},
-    ]
+    listed = {
+        "checks": [
+            {
+                "check_id": "c1",
+                "project": {"root": "/home/user/project", "checks_directory": "/p/.agents/reality-check"},
+            },
+            {"check_id": "c2", "project": {"root": "/tmp/x", "checks_directory": "/tmp/x/checks"}},
+        ],
+        "unreadable": [],
+    }
 
     found = capability.agent_checks(_Listing(ExecResult(exit_code=0, stdout=json.dumps(listed), stderr="")))
     broken = capability.agent_checks(_Listing(ExecResult(exit_code=127, stdout="", stderr="not found")))

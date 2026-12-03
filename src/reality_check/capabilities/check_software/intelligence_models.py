@@ -1,7 +1,5 @@
 """The models a check's agent runs on, and the reasoning efforts each takes."""
 
-from pathlib import Path
-
 from reality_check.intelligence.interface import installed
 from reality_check.schemas import (
     AGENT_PROVIDERS,
@@ -10,6 +8,7 @@ from reality_check.schemas import (
     DEFAULT_INTELLIGENCE_REASONING_EFFORT,
     INTELLIGENCE_MODELS,
     AgentProvider,
+    Image,
     IntelligenceChoice,
     IntelligenceModels,
     RealityCheckError,
@@ -38,7 +37,7 @@ def default_effort(agent_provider: AgentProvider, model: str) -> ReasoningEffort
 
 
 def require_allowed(
-    agent_provider: AgentProvider, model: str, reasoning_effort: str | None, images: list[Path]
+    agent_provider: AgentProvider, model: str, reasoning_effort: str | None, images: list[Image]
 ) -> ReasoningEffort | None:
     """The reasoning effort to send, after raising unless the model is one Reality Check runs on and takes it as asked."""
     allowed = [entry for entry in INTELLIGENCE_MODELS if entry.agent_provider == agent_provider]

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Breaking: `check_software` takes images as `Image(name=..., data=...)` instead of paths. `--image PATH` is unchanged.
+- Breaking: `list_checks` returns a `CheckList` with `checks` and `unreadable`, the checks it cannot read. `list-checks` prints it as a JSON object instead of a list.
+- Breaking: a check that ends without a report fails with `no-report` instead of ending `done`.
+- A resumed check uses a new `--target`. Before, it was dropped.
+- A timed-out check's report is no longer cut in its `failed` event.
+- An unusable checks directory or `app --port` gives a clear error instead of a traceback.
+- Updated docs.
+
 ## 0.10.0 (2026-11-30)
 
 - A detached check keeps running when its caller stops waiting before the check reports that it started. Before, the check ended as crashed.

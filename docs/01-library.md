@@ -21,12 +21,14 @@ async def check_software(
     model: str | None = None,         # the agent provider's default in DEFAULT_INTELLIGENCE_MODELS when None; one of INTELLIGENCE_MODELS
     reasoning_effort: ReasoningEffort | None = None,  # medium when None, and none sent for a model that takes none
     timeout_seconds: int | None = None,  # None for no limit; see below
-    images: list[Path] | None = None, # images shown to the agent with the request; copied into the check
+    images: list[Image] | None = None,  # images shown to the agent with the request, by name and content; saved into the check
     origin: str = DEFAULT_ORIGIN,     # who starts the check, such as "app" or "claude-code:<session id>"; "unknown" by default
     detach: bool = False,             # run the check in a process of its own that outlives this one
     intelligence: Intelligence | None = None,
 ) -> CheckRun
 ```
+
+An `Image` is a file `name`, such as `signup-error.png`, whose suffix gives its type, and its `data`, so the caller need not share a filesystem with the check. `--image PATH` reads a file into one.
 
 A new check's agent also gets the newest checks in `checks_directory`, each with its state and the start of its request, so it can start from one that asked for something similar.
 
@@ -72,8 +74,8 @@ usage       model calls' tokens, with fresh_input_tokens, `calls` when more than
             reports one; `incomplete` when the agent stopped before reporting all of it
 steered     a steering message was delivered, or `error` says why not; `origin` says who sent it
 finished    the CheckResult
-failed      a RealityCheckError, with its code and remedy; for `agent-failed`, also the agent's last_message, session_id,
-            evidence, evidence_files, and next
+failed      a RealityCheckError, with its code and remedy; for `agent-failed` and `no-report` (the agent ended without
+            a report), also the agent's last_message, session_id, evidence, evidence_files, and next
 ```
 
 `finished` and `failed` name `cleanup.json` when the check wrote one.
@@ -142,7 +144,7 @@ broader check of those parts with `resume`; they do not authorize actions outsid
 
 A failed agent leaves no `report.md`, since later checks read that file as a finished check's report.
 
-A checks directory with no `.gitignore` that holds nothing but checks gets one that ignores everything in it, since a check keeps the agent's commands and their output word for word, which can include secrets. One holding anything else is left as it is.
+A checks directory with no `.gitignore` that holds nothing but checks gets one that ignores everything in it, since a check keeps the agent's commands and their output word for word, which can include secrets. One holding anything else is left as it is. One that cannot hold checks, such as a file, raises `checks-directory-unusable` before the check starts.
 
 ## Read check activity
 
@@ -167,12 +169,12 @@ Raises `check-not-found`, `event-not-found` when `after_event` is past the check
 Every check on this machine, newest first. Deterministic.
 
 ```python
-def list_checks(checks_directory: Path | None = None) -> list[CheckSummary]
+def list_checks(checks_directory: Path | None = None) -> CheckList
 ```
 
 Checks are kept in the project they were started from, so nothing else knows where they all are. `check_software` adds each project to a registry, `~/.agents/reality-check/projects.json`, before the check starts: its `root`, the working directory, and its absolute `checks_directory`, once each. One file lock covers each read and write, since many checks start at once. A registry that cannot be written does not stop a check.
 
-With `checks_directory` None, `list_checks` reads every registered project; given one, only that directory. Each `CheckSummary` has the check's ID, `project`, request, target, `state` (as `read_check_activity` gives it), start and end times, agent provider, model, `origin`, the check it `resume`s, and `has_report`. A state says how the check ran, not what it found.
+With `checks_directory` None, `list_checks` reads every registered project; given one, only that directory. `CheckList.checks` is newest first, and `unreadable` names each check directory whose `check.json` cannot be read, with its `reason` and `remedy`. Each `CheckSummary` has the check's ID, `project`, request, target, `state` (as `read_check_activity` gives it), start and end times, agent provider, model, `origin`, the check it `resume`s, and `has_report`. A state says how the check ran, not what it found.
 Raises `bad-registry` when the registry is not a list of projects.
 
 ## Read check

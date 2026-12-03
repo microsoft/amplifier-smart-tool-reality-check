@@ -18,6 +18,7 @@ VIEW = STATIC / "view" / "mcp_app.html"
 HOST_STATIC = STATIC / "host"
 BUILD_COMMAND = "uv run build-app.py"
 HOST = "127.0.0.1"
+MAX_PORT = 65535
 STOP_TIMEOUT_SECONDS = 5
 # The MCP Apps spec's restrictive default for a view that declares no `ui.csp`, which every host must allow, so evidence
 # that shows here shows in them. The one addition is `data:` fonts; a host without it shows the view in system fonts.
@@ -132,6 +133,12 @@ def _not_built() -> Response:
 
 
 def _bind(port: int | None) -> socket.socket:
+    if port is not None and not 0 <= port <= MAX_PORT:
+        raise RealityCheckError(
+            code="bad-port",
+            message=f"{port} is not a port.",
+            remedy=f"Pass a port from 0 to {MAX_PORT}, or omit it to have a free one chosen.",
+        )
     # SO_REUSEADDR stays off: on Windows it lets a second app bind a port the first still holds.
     sock = socket.socket(socket.AF_INET)
     try:

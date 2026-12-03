@@ -108,6 +108,9 @@ RECENT_CHECKS = Template(
 # $target in prompt.md, when no target is given
 TARGET_FROM_REQUEST = "where the request says"
 
+# $target in resume-prompt.md, when a target is given
+RESUMED_TARGET = Template("\nThe software is now at: $target\n")
+
 # The steering message a check sends its agent when most of its time is used.
 WRAP_UP = Template(
     "This check has $left left before it is stopped. Stop testing now. Clean up as the request says, then end your "

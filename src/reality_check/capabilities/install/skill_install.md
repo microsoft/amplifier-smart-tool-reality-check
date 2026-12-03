@@ -31,9 +31,8 @@ update check stays off. When no browser launches, it downloads Chrome for Testin
 sudo needs no password; otherwise the failure names the command that does. On Linux x64 that goes
 through `sudo` even as root, so a root container without `sudo` installs it first, such as
 `apt-get install -y sudo`. Alpine has no Chrome for Testing and needs the distribution's Chromium.
-On Linux, without
-`certutil`, `remaining_step` names the package that makes browsers trust this machine's
-certificates.
+On Linux, without `certutil`, `remaining_step` names the package that makes browsers trust this
+machine's certificates.
 
 ```bash
 reality-check install
@@ -51,7 +50,7 @@ result.complete, [each.remaining_step for each in result.installed], result.not_
 ## Arguments
 
 - `--component NAME`: only this component; repeatable. One of `computer-use` or `browser`. Every
-  component when omitted.
+  component when omitted. In the library, `components` takes a list of the same names.
 
 ## Result
 
@@ -94,44 +93,6 @@ On Linux without a desktop:
 }
 ```
 
-Under WSL:
-
-```json
-{
-  "installed": [
-    {
-      "component": "computer-use",
-      "target": "wsl",
-      "version": "0.36.0",
-      "executable": "/mnt/c/Users/ada/AppData/Local/reality-check/cua-driver/0.36.0/cua-driver.exe",
-      "already_installed": false,
-      "remaining_step": null
-    },
-    {
-      "component": "browser",
-      "version": "0.41.1",
-      "executable": "/home/ada/.local/share/reality-check/agent-browser/0.41.1/bin/agent-browser",
-      "skills_directory": "/home/ada/.local/share/reality-check/agent-browser/0.41.1/skill-data",
-      "already_installed": false,
-      "remaining_step": null
-    }
-  ],
-  "not_installed": [],
-  "complete": true
-}
-```
-
 On macOS, `remaining_step` is "Once, unless already done: run
 `/Applications/CuaDriver.app/Contents/MacOS/cua-driver permissions grant` and allow Accessibility
 and Screen Recording for CuaDriver."
-
-Codes name their fix: `computer-use-unsupported` (no desktop, or an OS or architecture cua-driver
-has no build for), `computer-use-download-failed`, `computer-use-download-corrupt` (the hash does
-not match; nothing is installed), `computer-use-install-failed` (the folder is not writable), and
-`computer-use-install-broken` (the install folder is there but does not run). For `browser`:
-`browser-unsupported`, `browser-download-failed` (including Chrome for Testing),
-`browser-download-corrupt`, `browser-install-failed`, `browser-install-broken`,
-`browser-no-browser` (musl Linux with no Chromium that launches),
-`browser-missing-system-libraries`, `browser-daemon-failed` (agent-browser's daemon does not start),
-`browser-socket-directory` (no private short folder for agent-browser's sockets), and
-`browser-launch-failed`.

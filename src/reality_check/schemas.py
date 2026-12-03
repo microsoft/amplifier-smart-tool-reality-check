@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any, Literal, NamedTuple, get_args
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 ReasoningEffort = Literal["low", "medium", "high", "xhigh", "max"]
 AgentProvider = Literal["copilot", "amplifier-agent", "codex", "claude"]
@@ -240,6 +240,19 @@ SHORTENED_LENGTH = 500
 DEFAULT_CHECKS_DIRECTORY = Path(".agents/reality-check")
 
 
+class Image(BaseModel):
+    """An image shown to a check's agent with its request, such as a screenshot of the bug."""
+
+    # Base64 in JSON, so an image crosses to a detached check's process, or any caller that speaks JSON, whole.
+    model_config = ConfigDict(ser_json_bytes="base64", val_json_bytes="base64")
+
+    name: str = Field(
+        description="A file name such as `signup-error.png`: its suffix gives the image's type, and the check keeps "
+        "the image under it"
+    )
+    data: bytes = Field(description="The image's content")
+
+
 class CheckUsage(BaseModel):
     """What a check's agent used, summed over its model calls and counted the same way for every agent provider."""
 
@@ -311,9 +324,12 @@ def brief(event: CheckEvent, truncate: bool = True) -> CheckEvent | None:
             }
         case "tool":
             data = {key: value for key, value in data.items() if key not in FULL_FIELDS}
-    # The report is what a check is for, so it is never cut.
+    # The report is what a check is for, so it is never cut, nor is the one a timed-out check's `failed` carries.
     whole = {"report"} if event.kind == "finished" else set()
+    result = data.get("result")
     data = {key: value if key in whole else _cut(value, event.id) for key, value in data.items()}
+    if event.kind == "failed" and isinstance(result, dict) and "report" in result:
+        data["result"] = {**data["result"], "report": result["report"]}
     return event.model_copy(update={"text": _cut(event.text, event.id), "data": data})
 
 
@@ -406,6 +422,21 @@ class CheckSummary(BaseModel):
     origin: str
     resume: str | None = Field(description="The check this one continues, in the same checks directory")
     has_report: bool
+
+
+class UnreadableCheck(BaseModel):
+    """A check directory whose check.json cannot be read, so a list of checks cannot show it."""
+
+    directory: Path
+    reason: str
+    remedy: str
+
+
+class CheckList(BaseModel):
+    """Every check a list found, and the check directories it found but could not read."""
+
+    checks: list[CheckSummary] = Field(description="Newest first")
+    unreadable: list[UnreadableCheck]
 
 
 class EvidenceEntry(BaseModel):

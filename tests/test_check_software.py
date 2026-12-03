@@ -30,7 +30,7 @@ from reality_check.capabilities.check_software.record import CHECKS_GITIGNORE, p
 from reality_check.cli import app
 from reality_check.intelligence import interface
 from reality_check.intelligence.schemas import AgentRequest, AgentResult
-from reality_check.schemas import CheckEvent, CheckRecord, CheckTimeoutError, CheckUsage, RealityCheckError
+from reality_check.schemas import CheckEvent, CheckRecord, CheckTimeoutError, CheckUsage, Image, RealityCheckError
 
 REQUEST = "Check that notes.md is followed and the page shows a button labelled Go"
 
@@ -240,13 +240,30 @@ async def test_the_agent_s_final_message_is_the_report_and_is_kept_in_report_md(
     )
 
 
-async def test_an_empty_final_message_ends_done_without_a_report_md(tmp_path: Path) -> None:
-    run = await lib.check_software(REQUEST, checks_directory=tmp_path, intelligence=FakeIntelligence(finishes("")))
-    result = await run.result()
+async def test_an_empty_final_message_fails_the_check_with_no_report_and_how_to_go_on(tmp_path: Path) -> None:
+    run = await lib.check_software(REQUEST, checks_directory=tmp_path, intelligence=FakeIntelligence(finishes("  ")))
+    with pytest.raises(RealityCheckError) as failure:
+        await run.result()
+    failed = (await collect(run))[-1]
 
-    assert result.status == "done"
-    assert result.report.startswith("No report: it ended before the agent wrote one.")
+    next_command = (
+        f'reality-check check-software --resume {run.check_id} --request "<your answer>" --checks-directory {tmp_path}'
+    )
+    assert failure.value.code == "no-report"
+    assert failure.value.message == f"The agent running check {run.check_id} ended without writing its report."
+    assert f"Its evidence so far is 0 files in {run.directory / 'evidence'}." in failure.value.remedy
+    assert f"go on with `{next_command}` and a request for its report, which resumes its session {SESSION}" in (
+        failure.value.remedy
+    )
+    assert (failed.kind, failed.data["code"], failed.data["next"]) == ("failed", "no-report", next_command)
     assert not (run.directory / "report.md").exists()
+    assert (record_of(run).status, record_of(run).session_id) == ("failed", SESSION)
+    resumed = FakeIntelligence(finishes())
+    again = await lib.check_software(
+        "Write your report.", resume=run.check_id, checks_directory=tmp_path, intelligence=resumed
+    )
+    assert (await again.result()).status == "done"
+    assert resumed.runs[0].request.resume == SESSION
 
 
 async def test_a_steering_message_from_another_process_is_delivered(tmp_path: Path) -> None:
@@ -316,6 +333,30 @@ async def test_resume_continues_the_session_on_the_same_agent_provider(tmp_path:
     assert f"Put every piece of evidence in `{second.directory / 'evidence'}`." in request.initial_message
     assert f"before this request is in `{first.directory / 'evidence'}`" in request.initial_message
     assert f"`../{first.check_id}/evidence/01-open-home.png`" in request.initial_message
+
+
+async def test_a_resumed_check_is_told_a_new_target_and_not_the_old_one_again(tmp_path: Path) -> None:
+    first = await lib.check_software(
+        REQUEST, target="http://localhost:3000", checks_directory=tmp_path, intelligence=FakeIntelligence(finishes())
+    )
+    await first.result()
+    fake = FakeIntelligence(finishes())
+
+    await (
+        await lib.check_software("Go on.", resume=first.check_id, checks_directory=tmp_path, intelligence=fake)
+    ).result()
+    await (
+        await lib.check_software(
+            "Go on.",
+            resume=first.check_id,
+            target="http://localhost:4000",
+            checks_directory=tmp_path,
+            intelligence=fake,
+        )
+    ).result()
+
+    assert "The software is now at" not in fake.runs[0].request.initial_message
+    assert "\nThe software is now at: http://localhost:4000\n" in fake.runs[1].request.initial_message
 
 
 async def test_a_new_check_is_told_the_newest_checks_and_their_requests_and_a_resumed_one_is_not(
@@ -472,9 +513,17 @@ async def test_an_agent_that_fails_ends_the_check_failed_with_what_it_had_and_no
     assert (record_of(run).status, record_of(run).session_id) == ("failed", SESSION)
 
 
-@pytest.mark.parametrize(("script", "exit_code", "status"), [(finishes(), 0, "done"), (fails, 1, None)])
+@pytest.mark.parametrize(
+    ("script", "exit_code", "status", "error"),
+    [(finishes(), 0, "done", None), (fails, 1, None, "model unavailable"), (finishes(""), 1, None, "without writing")],
+)
 def test_the_cli_prints_one_json_line_per_event_and_exits_by_how_the_check_ended(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, script: Script, exit_code: int, status: str | None
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    script: Script,
+    exit_code: int,
+    status: str | None,
+    error: str | None,
 ) -> None:
     monkeypatch.setattr(interface, "resolve_intelligence", lambda *arguments: FakeIntelligence(script))
 
@@ -489,7 +538,8 @@ def test_the_cli_prints_one_json_line_per_event_and_exits_by_how_the_check_ended
     if status:
         assert lines[-1]["data"]["status"] == status
     else:
-        assert "model unavailable" in result.stderr
+        assert error is not None
+        assert error in result.stderr
 
 
 class RefusingRun(FakeRun):
@@ -540,8 +590,6 @@ async def ended_running(tmp_path: Path, pid: int, pid_started: float | None) -> 
 async def test_started_carries_the_whole_request_and_check_json_the_process_and_the_last_event(
     tmp_path: Path, workspace: Path
 ) -> None:
-    image = workspace / "shot.png"
-    image.write_bytes(b"png")
     fake = FakeIntelligence(finishes())
 
     run = await lib.check_software(
@@ -549,7 +597,7 @@ async def test_started_carries_the_whole_request_and_check_json_the_process_and_
         checks_directory=tmp_path,
         model="any-model",
         reasoning_effort="high",
-        images=[image],
+        images=[Image(name="shot.png", data=b"png")],
         intelligence=fake,
     )
     running = record_of(run)
@@ -577,37 +625,50 @@ async def test_started_carries_the_whole_request_and_check_json_the_process_and_
     assert events[-1].time > running.last_event
 
 
-async def test_images_are_copied_into_the_check_and_shown_to_the_agent(tmp_path: Path, workspace: Path) -> None:
-    (workspace / "a").mkdir()
-    for path in (workspace / "shot.png", workspace / "a" / "shot.png"):
-        path.write_bytes(b"png")
+async def test_images_are_saved_into_the_check_by_name_and_shown_to_the_agent(tmp_path: Path) -> None:
     fake = FakeIntelligence(finishes())
+    images = [Image(name="shot.png", data=b"\x89PNG one"), Image(name="shot.png", data=b"\x89PNG two")]
 
-    run = await lib.check_software(
-        REQUEST, checks_directory=tmp_path, images=[Path("shot.png"), Path("a/shot.png")], intelligence=fake
-    )
+    run = await lib.check_software(REQUEST, checks_directory=tmp_path, images=images, intelligence=fake)
     await run.result()
 
-    copied = [run.directory / "images" / "shot.png", run.directory / "images" / "shot-2.png"]
-    assert fake.runs[0].request.images == copied
-    assert record_of(run).images == copied
-    assert all(path.read_bytes() == b"png" for path in copied)
+    saved = [run.directory / "images" / "shot.png", run.directory / "images" / "shot-2.png"]
+    assert fake.runs[0].request.images == saved
+    assert record_of(run).images == saved
+    assert [path.read_bytes() for path in saved] == [b"\x89PNG one", b"\x89PNG two"]
 
 
-@pytest.mark.parametrize(("name", "code"), [("missing.png", "image-not-found"), ("notes.md", "image-not-supported")])
-async def test_an_image_that_is_missing_or_not_an_image_fails_before_the_check(
-    tmp_path: Path, workspace: Path, name: str, code: str
-) -> None:
+@pytest.mark.parametrize(
+    ("image", "code"),
+    [
+        (Image(name="notes.md", data=b"# Notes"), "image-not-supported"),
+        (Image(name="../shot.png", data=b"png"), "bad-image-name"),
+        (Image(name="C:shot.png", data=b"png"), "bad-image-name"),
+        (Image(name="shot.png", data=b""), "empty-image"),
+    ],
+)
+async def test_an_image_that_cannot_be_shown_fails_before_the_check(tmp_path: Path, image: Image, code: str) -> None:
     with pytest.raises(RealityCheckError) as failure:
         await lib.check_software(
-            REQUEST,
-            checks_directory=tmp_path / "checks",
-            images=[Path(name)],
-            intelligence=FakeIntelligence(finishes()),
+            REQUEST, checks_directory=tmp_path / "checks", images=[image], intelligence=FakeIntelligence(finishes())
         )
 
     assert failure.value.code == code
     assert not (tmp_path / "checks").exists()
+
+
+@pytest.mark.parametrize("unusable", ["a-file", "a-file/checks"])
+async def test_a_checks_directory_that_cannot_hold_checks_fails_naming_it(tmp_path: Path, unusable: str) -> None:
+    (tmp_path / "a-file").write_text("not a folder", encoding="utf-8")
+    fake = FakeIntelligence(finishes())
+
+    with pytest.raises(RealityCheckError) as failure:
+        await lib.check_software(REQUEST, checks_directory=tmp_path / unusable, intelligence=fake)
+
+    assert failure.value.code == "checks-directory-unusable"
+    assert str(tmp_path / unusable) in failure.value.message
+    assert "Pass a checks directory this user can write to" in failure.value.remedy
+    assert fake.runs == []
 
 
 @pytest.mark.parametrize(
@@ -616,13 +677,12 @@ async def test_an_image_that_is_missing_or_not_an_image_fails_before_the_check(
         ({"model": "gemini-4-argon"}, "model-not-allowed"),
         ({"model": "auto", "reasoning_effort": "low"}, "bad-reasoning-effort"),
         ({"reasoning_effort": "ultra"}, "bad-reasoning-effort"),
-        ({"model": "auto", "images": [Path("shot.png")]}, "model-without-vision"),
+        ({"model": "auto", "images": [Image(name="shot.png", data=b"png")]}, "model-without-vision"),
     ],
 )
 async def test_a_model_or_effort_reality_check_does_not_run_fails_before_the_check(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, workspace: Path, arguments: dict[str, Any], code: str
 ) -> None:
-    (workspace / "shot.png").write_bytes(b"png")
     without_fake_resolution(monkeypatch)
 
     with pytest.raises(RealityCheckError) as failure:
@@ -804,6 +864,25 @@ def test_the_cli_passes_images_and_origin_and_prints_tool_lines_without_their_fu
     tools = [line for line in lines if line["kind"] == "tool"]
     assert tools
     assert all("result" not in line["data"] and "arguments" not in line["data"] for line in tools)
+
+
+def test_the_cli_names_an_image_it_cannot_read_before_the_check(
+    tmp_path: Path, workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    made = without_fake_resolution(monkeypatch)
+
+    result = runner.invoke(
+        app,
+        ["check-software", "--request", REQUEST, "--checks-directory", str(tmp_path / "checks"), "--image", "gone.png"],
+    )
+
+    # main() prints a RealityCheckError to stderr and exits 1; the runner calls the app beneath it.
+    assert result.exit_code == 1
+    assert isinstance(result.exception, RealityCheckError)
+    assert result.exception.code == "image-not-found"
+    assert str(workspace / "gone.png") in result.exception.message
+    assert made == []
+    assert not (tmp_path / "checks").exists()
 
 
 def test_the_cli_prints_each_event_short_with_its_id_and_leaves_out_usage(

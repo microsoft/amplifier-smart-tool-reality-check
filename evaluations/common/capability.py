@@ -207,7 +207,9 @@ def agent_checks(env: Environment) -> list[str]:
     # The agent may have removed or broken the install; the step's log keeps what the command said.
     if listed.exit_code != 0:
         return []
-    return [f"{check['project']['checks_directory']}/{check['check_id']}" for check in json.loads(listed.stdout)]
+    return [
+        f"{check['project']['checks_directory']}/{check['check_id']}" for check in json.loads(listed.stdout)["checks"]
+    ]
 
 
 def events(stdout: Path) -> list[dict[str, Any]]:

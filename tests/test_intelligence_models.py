@@ -1,7 +1,6 @@
 """The models a check runs on, listed and checked with no agent provider signed in."""
 
 import json
-from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
@@ -15,8 +14,11 @@ from reality_check.schemas import (
     DEFAULT_INTELLIGENCE_REASONING_EFFORT,
     INTELLIGENCE_MODELS,
     AgentProvider,
+    Image,
     RealityCheckError,
 )
+
+SHOT = Image(name="shot.png", data=b"png")
 
 runner = CliRunner()
 
@@ -41,16 +43,16 @@ def test_the_list_is_the_allowlist_with_its_efforts_and_the_default() -> None:
     ("model", "effort", "images", "expected"),
     [
         ("gpt-6.1-sol", None, [], "medium"),
-        ("claude-opus-5.5", "high", [Path("shot.png")], "high"),
+        ("claude-opus-5.5", "high", [SHOT], "high"),
         ("auto", None, [], None),
         ("auto", "medium", [], "bad-reasoning-effort"),
         ("gpt-6.1-sol", "none", [], "bad-reasoning-effort"),
-        ("auto", None, [Path("shot.png")], "model-without-vision"),
+        ("auto", None, [SHOT], "model-without-vision"),
         ("no-such-model-xyz", None, [], "model-not-allowed"),
     ],
 )
 def test_require_allowed_returns_the_effort_to_send_or_names_the_problem(
-    model: str, effort: str | None, images: list[Path], expected: str | None
+    model: str, effort: str | None, images: list[Image], expected: str | None
 ) -> None:
     if expected is None or expected in ALL_EFFORTS:
         assert require_allowed("copilot", model, effort, images) == expected

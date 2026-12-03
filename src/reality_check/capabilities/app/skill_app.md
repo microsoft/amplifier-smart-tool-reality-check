@@ -22,7 +22,8 @@ The app's view is an MCP App. The page hosts it the way an MCP Apps host would, 
 cannot. In a host that renders MCP Apps, call `mcp`'s `open_app` tool instead, and the host
 shows the same app itself: `reality-check mcp --help` says how to register it. Elsewhere, start
 `app` in the background and open its URL for the person if the host can open a page, or give it
-to them.
+to them. Do the same in a host that renders MCP Apps until `open_app` is among your tools, and tell
+the person the app shows in the host once it reloads its MCP servers.
 
 ```bash
 # every check on this machine, on a free port; prints the URL, then blocks until Ctrl+C
