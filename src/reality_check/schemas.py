@@ -425,7 +425,7 @@ class CheckSummary(BaseModel):
 
 
 class UnreadableCheck(BaseModel):
-    """A check directory whose check.json cannot be read, so a list of checks cannot show it."""
+    """A check directory whose check.json cannot be read, or a checks directory, so a list of checks cannot show it."""
 
     directory: Path
     reason: str

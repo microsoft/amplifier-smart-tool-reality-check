@@ -8,6 +8,7 @@
 - A resumed check uses a new `--target`. Before, it was dropped.
 - A timed-out check's report is no longer cut in its `failed` event.
 - An unusable checks directory or `app --port` gives a clear error instead of a traceback.
+- If Copilot SDK does not start, the error also points to other possible issues.
 - Updated docs.
 
 ## 0.10.0 (2026-11-30)

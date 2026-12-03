@@ -361,7 +361,8 @@ class CopilotIntelligence:
             raise RealityCheckError(
                 code="copilot-start-failed",
                 message=f"The Copilot runtime did not start: {type(error).__name__}: {error}",
-                remedy="Check that `gh auth status` shows an account with Copilot access, then start again.",
+                remedy="Check that `gh auth status` shows an account with Copilot access. If it does, check this "
+                "machine's network and https://www.githubstatus.com, then start again.",
             ) from error
         if problem is not None:
             with contextlib.suppress(Exception):

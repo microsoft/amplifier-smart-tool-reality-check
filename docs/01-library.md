@@ -174,7 +174,7 @@ def list_checks(checks_directory: Path | None = None) -> CheckList
 
 Checks are kept in the project they were started from, so nothing else knows where they all are. `check_software` adds each project to a registry, `~/.agents/reality-check/projects.json`, before the check starts: its `root`, the working directory, and its absolute `checks_directory`, once each. One file lock covers each read and write, since many checks start at once. A registry that cannot be written does not stop a check.
 
-With `checks_directory` None, `list_checks` reads every registered project; given one, only that directory. `CheckList.checks` is newest first, and `unreadable` names each check directory whose `check.json` cannot be read, with its `reason` and `remedy`. Each `CheckSummary` has the check's ID, `project`, request, target, `state` (as `read_check_activity` gives it), start and end times, agent provider, model, `origin`, the check it `resume`s, and `has_report`. A state says how the check ran, not what it found.
+With `checks_directory` None, `list_checks` reads every registered project; given one, only that directory. `CheckList.checks` is newest first, and `unreadable` names each check directory whose `check.json` cannot be read, and each checks directory that cannot be read, with its `reason` and `remedy`. Each `CheckSummary` has the check's ID, `project`, request, target, `state` (as `read_check_activity` gives it), start and end times, agent provider, model, `origin`, the check it `resume`s, and `has_report`. A state says how the check ran, not what it found.
 Raises `bad-registry` when the registry is not a list of projects.
 
 ## Read check

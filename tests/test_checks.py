@@ -119,6 +119,21 @@ async def test_a_check_directory_this_user_cannot_open_is_listed_as_unreadable(t
     assert entry.reason.startswith("Its check.json cannot be read:")
 
 
+@pytest.mark.skipif(sys.platform == "win32" or os.geteuid() == 0, reason="POSIX permissions, which root does not need")
+async def test_a_checks_directory_this_user_cannot_open_is_listed_as_unreadable(tmp_path: Path) -> None:
+    await ended_check(tmp_path)
+    tmp_path.chmod(0)
+    try:
+        listed = lib.list_checks(tmp_path)
+    finally:
+        tmp_path.chmod(0o700)
+
+    assert listed.checks == []
+    [entry] = listed.unreadable
+    assert entry.directory == tmp_path.resolve()
+    assert entry.reason.startswith("The checks directory cannot be read:")
+
+
 def test_a_registry_that_is_not_one_names_its_file(own_registry: Path) -> None:
     own_registry.write_text('{"projects": 3}', encoding="utf-8")
 

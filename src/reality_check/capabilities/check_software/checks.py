@@ -153,11 +153,26 @@ def _project(checks_directory: Path) -> Project:
 
 
 def _records(checks_directory: Path) -> tuple[list[CheckRecord], list[UnreadableCheck]]:
-    """The records of the checks in `checks_directory`, and the check directories whose record cannot be read."""
+    """The records of the checks in `checks_directory`, and the directories that cannot be read: it, or checks in it."""
     records: list[CheckRecord] = []
     unreadable: list[UnreadableCheck] = []
+    # Listed so that it raises, since a glob passes over a directory this user cannot open as if it were empty.
+    try:
+        entries = list(checks_directory.iterdir())
+    except FileNotFoundError:
+        # No check was kept here yet, or the project's folder is gone.
+        return records, unreadable
+    except OSError as error:
+        unreadable.append(
+            UnreadableCheck(
+                directory=checks_directory,
+                reason=f"The checks directory cannot be read: {describe(error)}.",
+                remedy=f"Make {checks_directory} readable to this user, or move its checks somewhere it can read.",
+            )
+        )
+        return records, unreadable
     # Each check directory, not each record, so a directory this user cannot open is named rather than passed over.
-    for directory in checks_directory.glob("*"):
+    for directory in entries:
         if not CHECK_ID_PATTERN.match(directory.name) or not directory.is_dir():
             continue
         path = directory / RECORD

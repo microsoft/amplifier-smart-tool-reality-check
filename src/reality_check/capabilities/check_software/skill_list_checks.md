@@ -32,7 +32,7 @@ JSON with `checks`, newest first, each with:
 - `resume`: the check this one continues, when it does.
 - `has_report`: whether the check has written its report.
 
-`unreadable` lists each check whose `check.json` cannot be read, with its `directory`, `reason`, and
+`unreadable` lists each check, or checks directory, that cannot be read, with its `directory`, `reason`, and
 `remedy`.
 
 The projects are kept in `~/.agents/reality-check/projects.json`. A project whose directory is gone
