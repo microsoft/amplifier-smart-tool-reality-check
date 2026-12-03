@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any, Literal, NamedTuple, get_args
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 ReasoningEffort = Literal["low", "medium", "high", "xhigh", "max"]
 AgentProvider = Literal["copilot", "amplifier-agent", "codex", "claude"]
@@ -10,9 +10,9 @@ AgentProvider = Literal["copilot", "amplifier-agent", "codex", "claude"]
 AGENT_PROVIDERS: tuple[AgentProvider, ...] = ("copilot", "amplifier-agent", "codex", "claude")
 
 DEFAULT_INTELLIGENCE_MODELS: dict[AgentProvider, str] = {
-    "copilot": "gpt-6.1-sol",
-    "amplifier-agent": "openai/gpt-6.1-sol",
-    "codex": "gpt-6.1-sol",
+    "copilot": "gpt-6.2-sol",
+    "amplifier-agent": "openai/gpt-6.2-sol",
+    "codex": "gpt-6.2-sol",
     "claude": "claude-opus-5-5",
 }
 DEFAULT_INTELLIGENCE_REASONING_EFFORT: ReasoningEffort = "medium"
@@ -139,6 +139,20 @@ INTELLIGENCE_MODELS: tuple[IntelligenceModel, ...] = (
     ),
     IntelligenceModel(
         agent_provider="amplifier-agent",
+        id="openai/gpt-6.2-sol",
+        label="GPT-6.2 Sol",
+        reasoning_efforts=ALL_EFFORTS,
+        vision=True,
+    ),
+    IntelligenceModel(
+        agent_provider="amplifier-agent",
+        id="openai/gpt-6.2-astra",
+        label="GPT-6.2 Astra",
+        reasoning_efforts=ALL_EFFORTS,
+        vision=True,
+    ),
+    IntelligenceModel(
+        agent_provider="amplifier-agent",
         id="openai/gpt-6.1-sol",
         label="GPT-6.1 Sol",
         reasoning_efforts=ALL_EFFORTS,
@@ -219,7 +233,9 @@ class IntelligenceModels(BaseModel):
     """The models a check can run on, each with its reasoning efforts."""
 
     models: list[IntelligenceModel] = Field(description="Those of the agent providers that are installed")
-    default: IntelligenceChoice = Field(description="What `check_software` runs with when given none")
+    default: IntelligenceChoice = Field(
+        description="What `check_software` runs with when given none and that agent provider is signed in"
+    )
 
 
 # endregion
@@ -238,6 +254,19 @@ FULL_FIELDS = ("arguments", "result", "detailed_result")
 SHORTENED_LENGTH = 500
 # Relative, so checks are kept beside the project the caller works in.
 DEFAULT_CHECKS_DIRECTORY = Path(".agents/reality-check")
+
+
+class Image(BaseModel):
+    """An image shown to a check's agent with its request, such as a screenshot of the bug."""
+
+    # Base64 in JSON, so an image crosses to a detached check's process, or any caller that speaks JSON, whole.
+    model_config = ConfigDict(ser_json_bytes="base64", val_json_bytes="base64")
+
+    name: str = Field(
+        description="A file name such as `signup-error.png`: its suffix gives the image's type, and the check keeps "
+        "the image under it"
+    )
+    data: bytes = Field(description="The image's content")
 
 
 class CheckUsage(BaseModel):
@@ -311,9 +340,12 @@ def brief(event: CheckEvent, truncate: bool = True) -> CheckEvent | None:
             }
         case "tool":
             data = {key: value for key, value in data.items() if key not in FULL_FIELDS}
-    # The report is what a check is for, so it is never cut.
+    # The report is what a check is for, so it is never cut, nor is the one a timed-out check's `failed` carries.
     whole = {"report"} if event.kind == "finished" else set()
+    result = data.get("result")
     data = {key: value if key in whole else _cut(value, event.id) for key, value in data.items()}
+    if event.kind == "failed" and isinstance(result, dict) and "report" in result:
+        data["result"] = {**data["result"], "report": result["report"]}
     return event.model_copy(update={"text": _cut(event.text, event.id), "data": data})
 
 
@@ -408,6 +440,21 @@ class CheckSummary(BaseModel):
     has_report: bool
 
 
+class UnreadableCheck(BaseModel):
+    """A check directory whose check.json cannot be read, or a checks directory, so a list of checks cannot show it."""
+
+    directory: Path
+    reason: str
+    remedy: str
+
+
+class CheckList(BaseModel):
+    """Every check a list found, and the check directories it found but could not read."""
+
+    checks: list[CheckSummary] = Field(description="Newest first")
+    unreadable: list[UnreadableCheck]
+
+
 class EvidenceEntry(BaseModel):
     """One file a check saved as evidence."""
 
@@ -473,6 +520,10 @@ class BrowserInstall(BaseModel):
     version: str
     executable: Path = Field(description="The agent-browser binary")
     skills_directory: Path = Field(description="agent-browser's skills, found through `AGENT_BROWSER_SKILLS_DIR`")
+    browsers_directory: Path | None = Field(
+        description="The folder that holds Chrome for Testing, as `chrome-<version>`, when no browser launched and "
+        "this run had to get one; None when a browser launched already"
+    )
     already_installed: bool = Field(
         description="Whether it was there already and a browser launched, so nothing was downloaded"
     )

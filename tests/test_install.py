@@ -39,6 +39,7 @@ INSTALLED: dict[Component, ComponentInstall] = {
         version="0.41.1",
         executable=Path("/home/ada/.local/share/reality-check/agent-browser/0.41.1/bin/agent-browser"),
         skills_directory=Path("/home/ada/.local/share/reality-check/agent-browser/0.41.1/skill-data"),
+        browsers_directory=None,
         already_installed=False,
         remaining_step=None,
     ),

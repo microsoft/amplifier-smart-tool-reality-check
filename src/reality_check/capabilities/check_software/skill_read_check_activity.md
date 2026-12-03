@@ -33,7 +33,7 @@ activity.state, [(event.id, event.kind) for event in activity.events]
   with `event-not-found`; read from the start again.
 - `--before-event N`: only events with an `id` smaller than N.
 - `--tail-events N`: of those, only the last N; `0` for none, to read only the state.
-- `--no-truncate`: the events as `events.jsonl` keeps them, nothing left out or cut.
+- `--no-truncate`: each event whole, as `events.jsonl` keeps it, rather than cut.
 - `--checks-directory PATH`: where the check is kept, default `.agents/reality-check`.
 - Library: `read_check_activity(check_id, after_event=None, before_event=None, tail_events=None, truncate=True,
   checks_directory=Path(".agents/reality-check"))`.
@@ -46,5 +46,6 @@ One line of JSON with:
   `timeout_seconds`, and `usage` so far.
 - `state`: `running`, `done`, `cancelled`, `timed-out`, `failed`, or `crashed`, a check whose process is gone
   before it ended. A crashed check is resumed with `check-software --resume CHECK_ID`.
-- `process_log`: what a detached check's process printed, when there is one; read it after a crash.
+- `process_log`: the path of the file holding what a detached check's process printed, when there is
+  one; read it after a crash.
 - `events`: in order, as `check-software` prints them, without `usage` events; `check.usage` sums them.

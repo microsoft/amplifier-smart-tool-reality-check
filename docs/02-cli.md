@@ -89,7 +89,7 @@ reality-check read-check-activity --check-id CHECK_ID [--after-event N] [--befor
 reality-check list-checks [--checks-directory PATH]
 ```
 
-`lib.list_checks()`, printed as a JSON list. Without `--checks-directory`, every registered project's checks.
+`lib.list_checks()`, printed as JSON. Without `--checks-directory`, every registered project's checks.
 
 ## reality-check read-check
 

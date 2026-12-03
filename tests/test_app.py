@@ -119,6 +119,13 @@ def test_the_view_carries_the_tool_s_version(built: Path) -> None:
     assert lib.app_view() == f'<meta content="{lib.version()}">'
 
 
+def test_a_port_out_of_range_is_a_named_failure() -> None:
+    with pytest.raises(RealityCheckError) as raised:
+        lib.app_server().open(65536)
+
+    assert raised.value.code == "bad-port"
+
+
 def test_a_held_port_is_a_named_failure_until_close_frees_it() -> None:
     first = lib.app_server()
     port = int(first.open().url.rsplit(":", 1)[1])
@@ -203,7 +210,7 @@ async def test_a_directory_given_to_the_app_is_added_and_opened_on_its_newest_ch
 
     assert app_server.focus is not None
     assert app_server.focus.check_id == run.check_id
-    assert [summary.project.checks_directory for summary in lib.list_checks()] == [tmp_path / "kept"]
+    assert [summary.project.checks_directory for summary in lib.list_checks().checks] == [tmp_path / "kept"]
 
 
 async def test_the_view_opens_a_check_s_folder_and_names_the_failure_when_it_cannot(

@@ -21,6 +21,7 @@ from reality_check.schemas import (
     CheckActivity,
     CheckDetail,
     CheckEvent,
+    CheckList,
     CheckReference,
     CheckResult,
     CheckSummary,
@@ -29,10 +30,12 @@ from reality_check.schemas import (
     ComponentNotInstalled,
     ComputerUseInstall,
     EvidenceFile,
+    Image,
     Install,
     IntelligenceModels,
     Manifest,
     ReasoningEffort,
+    UnreadableCheck,
 )
 
 __all__ = [
@@ -41,6 +44,7 @@ __all__ = [
     "CheckActivity",
     "CheckDetail",
     "CheckEvent",
+    "CheckList",
     "CheckResult",
     "CheckRun",
     "CheckSummary",
@@ -48,8 +52,10 @@ __all__ = [
     "ComponentNotInstalled",
     "ComputerUseInstall",
     "EvidenceFile",
+    "Image",
     "Install",
     "IntelligenceModels",
+    "UnreadableCheck",
 ]
 
 
@@ -84,7 +90,7 @@ async def check_software(
     model: str | None = None,
     reasoning_effort: ReasoningEffort | None = None,
     timeout_seconds: int | None = None,
-    images: list[Path] | None = None,
+    images: list[Image] | None = None,
     origin: str = DEFAULT_ORIGIN,
     detach: bool = False,
     intelligence: Intelligence | None = None,
@@ -92,7 +98,7 @@ async def check_software(
     """Start a check of software as a user uses it, returning its handle as soon as it runs. Model-backed.
 
     With `detach`, the check runs in a process of its own that outlives this one. With `timeout_seconds` None, it runs
-    until its agent ends.
+    until its agent ends. `images` are passed by name and content, so the caller need not share a filesystem.
     """
     return await check.check_software(
         request=request,
@@ -153,8 +159,11 @@ def read_check_activity(
     )
 
 
-def list_checks(checks_directory: Path | None = None) -> list[CheckSummary]:
-    """Every check on this machine, newest first, from every project checks were started from; or one checks directory's."""
+def list_checks(checks_directory: Path | None = None) -> CheckList:
+    """Every check on this machine, newest first, from every project checks were started from; or one checks directory's.
+
+    The check directories whose record cannot be read are in `unreadable`, each with why and what to do.
+    """
     return checks.list_checks(checks_directory=checks_directory)
 
 
@@ -181,14 +190,14 @@ def app_server(directory: Path | None = None) -> AppServer:
     focus = None
     if directory is not None:
         project = registry.register_project(directory)
-        newest = checks.list_checks(project.checks_directory)
+        newest = checks.list_checks(project.checks_directory).checks
         if newest:
             focus = CheckReference(check_id=newest[0].check_id, checks_directory=project.checks_directory)
     return app_server_module.AppServer(
         skill_module.DISTRIBUTION,
         version(),
         focus,
-        list_checks=checks.list_checks,
+        list_checks=lambda: checks.list_checks().checks,
         read_check=lambda check_id, checks_directory: checks.read_check(check_id, checks_directory),
         read_check_activity=activity.read_check_activity,
         read_check_evidence=checks.read_check_evidence,
@@ -205,7 +214,7 @@ def app_view() -> str:
 
 
 def list_intelligence_models() -> IntelligenceModels:
-    """The models a check runs on, each with its reasoning efforts, and what runs when given none."""
+    """The models a check runs on, each with its reasoning efforts, and what runs when given none if it is signed in."""
     return intelligence_models.list_intelligence_models()
 
 

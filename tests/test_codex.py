@@ -159,6 +159,8 @@ class FakeWorld:
         self.scripts = list(scripts)
         self.configs: list[CodexConfig | None] = []
         self.thread_options: list[dict[str, Any]] = []
+        # Each request to the runtime, with how many threads had started when it came.
+        self.requests: list[tuple[str, Any, int]] = []
         self.resumed: list[str] = []
         self.turns: list[tuple[Any, dict[str, Any]]] = []
         self.steers: list[str] = []
@@ -173,7 +175,14 @@ class FakeWorld:
         world = self
         world.configs.append(config)
 
+        class Client:
+            async def request(self, method: str, params: Any, response_model: type[Any]) -> Any:
+                world.requests.append((method, params, len(world.thread_options)))
+                return response_model()
+
         class Codex:
+            _client = Client()
+
             async def __aenter__(self) -> "Codex":
                 if world.start_failure is not None:
                     raise world.start_failure
@@ -294,26 +303,47 @@ async def test_without_a_workspace_the_agent_works_in_the_state_directory_and_no
     assert "effort" not in fake.turns[0][1]
 
 
-async def test_skills_are_copied_into_the_project_skills_without_removing_others(
+async def test_skill_directories_reach_the_runtime_as_extra_roots_before_the_thread_starts(
     world: Callable[..., FakeWorld], tmp_path: Path
 ) -> None:
-    world(answers("done"))
+    fake = world(answers("done"))
+    skills = tmp_path / "skills"
+    skills.mkdir()
+
+    await (
+        await CodexIntelligence().start(request(tmp_path, skill_directories=[skills / ".", tmp_path / "missing"]))
+    ).result()
+
+    roots = [str(skills.resolve()), str((tmp_path / "missing").resolve())]
+    assert fake.requests == [("skills/extraRoots/set", {"extraRoots": roots}, 0)]
+    assert len(fake.thread_options) == 1
+
+
+async def test_skills_leave_the_workspace_as_it_was(world: Callable[..., FakeWorld], tmp_path: Path) -> None:
+    world(answers("done"), answers("done"))
     skills = tmp_path / "skills"
     (skills / "reaching").mkdir(parents=True)
     (skills / "reaching" / "SKILL.md").write_text("new", encoding="utf-8")
-    (skills / "notes").mkdir()
-    work = tmp_path / "work"
-    kept = work / ".agents" / "skills"
-    (kept / "other").mkdir(parents=True)
-    (kept / "other" / "SKILL.md").write_text("other", encoding="utf-8")
-    (kept / "reaching").mkdir()
+    fresh = tmp_path / "fresh"
+    fresh.mkdir()
+    kept = tmp_path / "work" / ".agents" / "skills"
+    (kept / "reaching").mkdir(parents=True)
     (kept / "reaching" / "SKILL.md").write_text("old", encoding="utf-8")
 
-    await (await CodexIntelligence().start(request(work, skill_directories=[skills, tmp_path / "missing"]))).result()
+    for work in (fresh, tmp_path / "work"):
+        await (await CodexIntelligence().start(request(work, skill_directories=[skills]))).result()
 
-    assert (kept / "reaching" / "SKILL.md").read_text(encoding="utf-8") == "new"
-    assert (kept / "other" / "SKILL.md").read_text(encoding="utf-8") == "other"
-    assert not (kept / "notes").exists()
+    assert list(fresh.iterdir()) == []
+    assert sorted(path.relative_to(kept) for path in kept.rglob("*")) == [Path("reaching"), Path("reaching/SKILL.md")]
+    assert (kept / "reaching" / "SKILL.md").read_text(encoding="utf-8") == "old"
+
+
+async def test_no_skill_directories_send_no_extra_roots(world: Callable[..., FakeWorld], tmp_path: Path) -> None:
+    fake = world(answers("done"))
+
+    await (await CodexIntelligence().start(request(tmp_path))).result()
+
+    assert fake.requests == []
 
 
 async def test_images_are_local_image_inputs_on_the_first_turn(world: Callable[..., FakeWorld], tmp_path: Path) -> None:

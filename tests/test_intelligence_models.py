@@ -1,7 +1,6 @@
 """The models a check runs on, listed and checked with no agent provider signed in."""
 
 import json
-from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
@@ -15,8 +14,11 @@ from reality_check.schemas import (
     DEFAULT_INTELLIGENCE_REASONING_EFFORT,
     INTELLIGENCE_MODELS,
     AgentProvider,
+    Image,
     RealityCheckError,
 )
+
+SHOT = Image(name="shot.png", data=b"png")
 
 runner = CliRunner()
 
@@ -32,7 +34,7 @@ def test_the_list_is_the_allowlist_with_its_efforts_and_the_default() -> None:
     assert (auto.reasoning_efforts, auto.vision) == ([], False)
     assert models.default.model_dump() == {
         "agent_provider": "copilot",
-        "model": "gpt-6.1-sol",
+        "model": "gpt-6.2-sol",
         "reasoning_effort": "medium",
     }
 
@@ -41,16 +43,16 @@ def test_the_list_is_the_allowlist_with_its_efforts_and_the_default() -> None:
     ("model", "effort", "images", "expected"),
     [
         ("gpt-6.1-sol", None, [], "medium"),
-        ("claude-opus-5.5", "high", [Path("shot.png")], "high"),
+        ("claude-opus-5.5", "high", [SHOT], "high"),
         ("auto", None, [], None),
         ("auto", "medium", [], "bad-reasoning-effort"),
         ("gpt-6.1-sol", "none", [], "bad-reasoning-effort"),
-        ("auto", None, [Path("shot.png")], "model-without-vision"),
+        ("auto", None, [SHOT], "model-without-vision"),
         ("no-such-model-xyz", None, [], "model-not-allowed"),
     ],
 )
 def test_require_allowed_returns_the_effort_to_send_or_names_the_problem(
-    model: str, effort: str | None, images: list[Path], expected: str | None
+    model: str, effort: str | None, images: list[Image], expected: str | None
 ) -> None:
     if expected is None or expected in ALL_EFFORTS:
         assert require_allowed("copilot", model, effort, images) == expected
@@ -70,6 +72,8 @@ def test_the_cli_prints_the_list_as_json() -> None:
 @pytest.mark.parametrize(
     ("agent_provider", "model", "expected"),
     [
+        ("amplifier-agent", "openai/gpt-6.2-sol", "medium"),
+        ("amplifier-agent", "openai/gpt-6.2-astra", "medium"),
         ("amplifier-agent", "openai/gpt-6.1-sol", "medium"),
         ("amplifier-agent", "gpt-6.1-sol", "model-not-allowed"),
         ("codex", "gpt-6.1-sol", "medium"),
@@ -100,11 +104,12 @@ def test_each_agent_provider_lists_its_newest_models_first_and_defaults_to_mediu
 
     assert ids("copilot")[:3] == ["gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-sol"]
     assert ids("codex")[:3] == ["gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-sol"]
+    assert ids("amplifier-agent")[:3] == ["openai/gpt-6.2-sol", "openai/gpt-6.2-astra", "openai/gpt-6.1-sol"]
     assert ids("claude") == ["claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2"]
     assert DEFAULT_INTELLIGENCE_MODELS == {
-        "copilot": "gpt-6.1-sol",
-        "amplifier-agent": "openai/gpt-6.1-sol",
-        "codex": "gpt-6.1-sol",
+        "copilot": "gpt-6.2-sol",
+        "amplifier-agent": "openai/gpt-6.2-sol",
+        "codex": "gpt-6.2-sol",
         "claude": "claude-opus-5-5",
     }
     assert DEFAULT_INTELLIGENCE_REASONING_EFFORT == "medium"

@@ -85,11 +85,11 @@ def baseline(name: AgentProvider) -> Baseline:
 
 @functools.cache
 def _copilot_pin() -> Pin:
-    """The Copilot CLI version that the github-copilot-sdk reality-check's copilot extra resolves to pins.
+    """The Copilot CLI version that the microsoft-copilot-sdk reality-check's copilot extra resolves to pins.
 
     The SDK downloads exactly this release of github/copilot-cli as its runtime.
     """
-    return _sdk_pin("copilot", "github-copilot-sdk", "copilot._cli_version", "CLI_VERSION")
+    return _sdk_pin("copilot", "microsoft-copilot-sdk", "copilot._cli_version", "CLI_VERSION")
 
 
 @functools.cache

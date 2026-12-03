@@ -26,7 +26,7 @@ import yaml
 from reality_check.capabilities.browser.prepare import Browser, BrowserSession, prepare_browser
 from reality_check.capabilities.browser.prepare import NotInstalled as BrowserNotInstalled
 from reality_check.capabilities.browser.target import Unavailable as BrowserUnavailable
-from reality_check.capabilities.check_software.checks import newest_records
+from reality_check.capabilities.check_software.checks import PLAIN_NAME, newest_records
 from reality_check.capabilities.check_software.cleanup import clean_up
 from reality_check.capabilities.check_software.constants import (
     ASK_FIRST,
@@ -45,6 +45,7 @@ from reality_check.capabilities.check_software.constants import (
     NO_ACCESSIBILITY_TREE,
     PREVIOUS_CHECKS,
     RECENT_CHECKS,
+    RESUMED_TARGET,
     TARGET_FROM_REQUEST,
     UV_MISSING,
     WRAP_UP,
@@ -70,7 +71,13 @@ from reality_check.capabilities.check_software.registry import register_project
 from reality_check.capabilities.computer_use.prepare import ComputerUse, NotInstalled, prepare_computer_use
 from reality_check.capabilities.computer_use.target import Unavailable
 from reality_check.core.skill import DISTRIBUTION, skill_directory
-from reality_check.intelligence.interface import AgentRun, Intelligence, resolve_agent_provider, select_intelligence
+from reality_check.intelligence.interface import (
+    AgentRun,
+    Intelligence,
+    first_ready_intelligence,
+    resolve_agent_provider,
+    select_intelligence,
+)
 from reality_check.intelligence.schemas import IMAGE_MEDIA_TYPES, AgentEvent, AgentRequest, AgentResult, HostWorkspace
 from reality_check.processes import CHECK_ID_VARIABLE, describe
 from reality_check.schemas import (
@@ -88,6 +95,7 @@ from reality_check.schemas import (
     CheckStatus,
     CheckTimeoutError,
     CheckUsage,
+    Image,
     RealityCheckError,
     ReasoningEffort,
 )
@@ -172,7 +180,7 @@ class DetachedCheckRequest(BaseModel):
     # Any string, so one that is not a reasoning effort fails in that process with the same error as in this one.
     reasoning_effort: str | None
     timeout_seconds: int | None
-    images: list[Path] | None
+    images: list[Image] | None
     origin: str
 
 
@@ -344,14 +352,15 @@ class InProcessCheckRun:
             )
         if outcome.cancelled:
             return self._finish("cancelled", outcome.session_id, self._report(outcome.text, "it was cancelled"))
-        if outcome.error is not None:
+        if outcome.error is not None or not outcome.text.strip():
             self._end("failed", outcome.session_id)
             raise self._agent_failed(error=outcome.error, last_message=outcome.text)
         return self._finish("done", outcome.session_id, self._report(outcome.text, "it ended"))
 
-    def _agent_failed(self, error: str, last_message: str) -> RealityCheckError:
+    def _agent_failed(self, error: str | None, last_message: str) -> RealityCheckError:
         """The failure of an agent that stopped before it reported, with what the check has of its work.
 
+        Without an `error`, the agent ended as if it were done but wrote no report, which its caller cannot use either.
         No report.md is written, since that file is a finished check's report and later checks read it as one.
         """
         session_id = self._record.session_id
@@ -367,19 +376,26 @@ class InProcessCheckRun:
             "evidence_files": files,
             "next": self._next,
         }
-        message = f"The agent running check {self.check_id} failed: {error}"
+        if error is None:
+            code = "no-report"
+            message = f"The agent running check {self.check_id} ended without writing its report."
+            ask = " and a request for its report"
+        else:
+            code = "agent-failed"
+            message = f"The agent running check {self.check_id} failed: {error}"
+            ask = ""
         if last_message:
             message += f"\n\nIts last message: {last_message}"
         log = self.directory / PROCESS_LOG
         also = f" and {log} for what its process printed" if log.is_file() else ""
         go_on = (
-            f"go on with `{self._next}`, which resumes its session {session_id}, or start the check again"
+            f"go on with `{self._next}`{ask}, which resumes its session {session_id}, or start the check again"
             if session_id is not None
             else "it kept no session to resume, so start the check again"
         )
         saved = f"{files} file" if files == 1 else f"{files} files"
         return RealityCheckError(
-            code="agent-failed",
+            code=code,
             message=message,
             remedy=f"Its evidence so far is {saved} in {evidence}. Read {self.directory / EVENTS} for what it "
             f"did{also}; {go_on}.",
@@ -647,7 +663,7 @@ async def check_software(
     model: str | None = None,
     reasoning_effort: ReasoningEffort | None = None,
     timeout_seconds: int | None = None,
-    images: list[Path] | None = None,
+    images: list[Image] | None = None,
     origin: str = DEFAULT_ORIGIN,
     detach: bool = False,
     intelligence: Intelligence | None = None,
@@ -693,7 +709,7 @@ async def check_software(
         model=model,
         reasoning_effort=reasoning_effort,
         timeout_seconds=timeout_seconds,
-        images=[path.resolve() for path in images] if images else None,
+        images=images or None,
         origin=origin,
     )
     return await _detach(detached)
@@ -701,7 +717,8 @@ async def check_software(
 
 async def start_detached(request: DetachedCheckRequest, intelligence: Intelligence | None) -> InProcessCheckRun:
     """Start the check a detached request asks for in this process, which is that check's own."""
-    return await _start(**request.model_dump(), intelligence=intelligence, detached=True)
+    # Its fields as they are, since a dump would turn each Image into a dict.
+    return await _start(**dict(request), intelligence=intelligence, detached=True)
 
 
 async def _start(
@@ -716,7 +733,7 @@ async def _start(
     model: str | None,
     reasoning_effort: ReasoningEffort | None,
     timeout_seconds: int | None,
-    images: list[Path] | None,
+    images: list[Image] | None,
     origin: str,
     intelligence: Intelligence | None,
     detached: bool,
@@ -727,7 +744,7 @@ async def _start(
         raise RealityCheckError(
             code="check-not-resumable",
             message=f"Check {resumed.check_id} has no agent session to resume; its status is {resumed.status}.",
-            remedy="Resume a check that ended done, cancelled, or timed-out, or start a new check without resume.",
+            remedy="Resume a check that kept its agent session, or start a new check without resume.",
         )
     if resumed is not None and check_state(resumed) == "running":
         # Two processes driving one session would each send it turns the other does not know about.
@@ -738,7 +755,7 @@ async def _start(
             f"it with `reality-check cancel-check --check-id {resumed.check_id}`, or wait for it to end.",
         )
     previous = _previous_checks(previous_checks or [])
-    sources = _images(images or [])
+    shown = _images(images or [])
     if resumed is not None and agent_provider is None:
         agent_provider = resumed.agent_provider
     if resumed is not None and agent_provider != resumed.agent_provider:
@@ -749,21 +766,27 @@ async def _start(
             "without resume.",
         )
     injected = intelligence is not None
-    if not injected:
-        agent_provider = resolve_agent_provider(agent_provider)
-    provider: AgentProvider = agent_provider or AGENT_PROVIDERS[0]
-    intelligence, model = select_intelligence(intelligence, provider, model, DEFAULT_INTELLIGENCE_MODELS)
+    # With nothing named, the agent provider picked is one whose preflight passed, so it is not run again. A model
+    # named alone stays with the first installed agent provider, since a model's name means little on another.
+    ready = not injected and agent_provider is None and model is None
+    if ready:
+        intelligence, provider, model = first_ready_intelligence(DEFAULT_INTELLIGENCE_MODELS)
+    else:
+        if not injected:
+            agent_provider = resolve_agent_provider(agent_provider)
+        provider = agent_provider or AGENT_PROVIDERS[0]
+        intelligence, model = select_intelligence(intelligence, provider, model, DEFAULT_INTELLIGENCE_MODELS)
     if injected:
         # An injected implementation chooses its own models.
         effort = DEFAULT_INTELLIGENCE_REASONING_EFFORT if reasoning_effort is None else reasoning_effort
     else:
-        effort = require_allowed(provider, model, reasoning_effort, sources)
-    intelligence.preflight()
+        effort = require_allowed(provider, model, reasoning_effort, shown)
+    if not ready:
+        intelligence.preflight()
 
     recent = await asyncio.to_thread(newest_records, root, MAX_RECENT_CHECKS) if resumed is None else []
-    make_checks_directory(root)
     check_id, directory = _new_check_directory(root)
-    copied = _copy_images(directory, sources)
+    saved = _save_images(directory, shown)
     session_directory: Path | None = directory / SESSION
     if resumed is not None:
         kept = root / resumed.check_id / SESSION
@@ -789,7 +812,7 @@ async def _start(
         pid=pid,
         pid_started=process_started(pid),
         origin=origin,
-        images=copied or None,
+        images=saved or None,
         detached=detached,
     )
     write_record(directory, record)
@@ -801,6 +824,7 @@ async def _start(
     if resumed is not None:
         prompt = _resume_prompt(
             request=request,
+            target=target,
             directory=directory,
             resumed=root / resumed.check_id,
             previous_checks=previous,
@@ -832,7 +856,7 @@ async def _start(
         timeout_seconds=None if timeout_seconds is None else timeout_seconds + AGENT_TIMEOUT_GRACE_SECONDS,
         resume=resumed.session_id if resumed is not None else None,
         skill_directories=[skill_directory() / "skills", _dtu_skill()],
-        images=copied,
+        images=saved,
         session_directory=session_directory,
         path_directories=_path_directories(computer_use, browser, uv),
         environment={CHECK_ID_VARIABLE: check_id},
@@ -1017,35 +1041,40 @@ async def _off_the_loop[T](function: Callable[[], T]) -> T:
     return await done
 
 
-def _images(paths: list[Path]) -> list[Path]:
-    resolved = [path.resolve() for path in paths]
-    for path in resolved:
-        if not path.is_file():
+def _images(images: list[Image]) -> list[Image]:
+    for image in images:
+        if not PLAIN_NAME.match(image.name):
             raise RealityCheckError(
-                code="image-not-found",
-                message=f"The image {path} is not a file.",
-                remedy="Name each image file relative to the working directory, or absolute.",
+                code="bad-image-name",
+                message=f"The image name {image.name!r} is not a plain file name.",
+                remedy="Name each image by its file name alone, such as signup-error.png, without a folder.",
             )
-        if path.suffix.lower() not in IMAGE_MEDIA_TYPES:
+        if Path(image.name).suffix.lower() not in IMAGE_MEDIA_TYPES:
             raise RealityCheckError(
                 code="image-not-supported",
-                message=f"The image {path} is not one the agent can be shown.",
+                message=f"The image {image.name} is not one the agent can be shown.",
                 remedy=f"Pass images of these types: {', '.join(IMAGE_MEDIA_TYPES)}.",
             )
-    return resolved
+        if not image.data:
+            raise RealityCheckError(
+                code="empty-image",
+                message=f"The image {image.name} is empty.",
+                remedy="Pass the image's content, or leave the image out.",
+            )
+    return images
 
 
-def _copy_images(directory: Path, sources: list[Path]) -> list[Path]:
-    """The images copied into the check, so it keeps what its agent was shown."""
-    copied: list[Path] = []
-    for source in sources:
-        target = directory / IMAGES / source.name
-        if target in copied:
-            target = target.with_name(f"{source.stem}-{len(copied) + 1}{source.suffix}")
+def _save_images(directory: Path, images: list[Image]) -> list[Path]:
+    """The images written into the check, so it keeps what its agent was shown."""
+    saved: list[Path] = []
+    for image in images:
+        target = directory / IMAGES / image.name
+        if target in saved:
+            target = target.with_name(f"{target.stem}-{len(saved) + 1}{target.suffix}")
         target.parent.mkdir(exist_ok=True)
-        shutil.copy2(source, target)
-        copied.append(target)
-    return copied
+        target.write_bytes(image.data)
+        saved.append(target)
+    return saved
 
 
 def _previous_checks(directories: list[Path]) -> list[Path]:
@@ -1061,17 +1090,29 @@ def _previous_checks(directories: list[Path]) -> list[Path]:
 
 
 def _new_check_directory(root: Path) -> tuple[str, Path]:
-    """A check_id that sorts by time and is unique across processes, and its directory, made for it alone."""
-    while True:
-        check_id = f"{datetime.now(UTC).strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(3)}"
-        directory = root / check_id
-        try:
-            directory.mkdir(parents=True)
-        except FileExistsError:
-            continue
-        (directory / "steer").mkdir()
-        (directory / EVIDENCE).mkdir()
-        return check_id, directory
+    """A check_id that sorts by time and is unique across processes, and its directory, made for it alone.
+
+    The first write into the checks directory `root`, so a `root` that cannot hold checks is named here, once.
+    """
+    try:
+        make_checks_directory(root)
+        while True:
+            check_id = f"{datetime.now(UTC).strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(3)}"
+            directory = root / check_id
+            try:
+                directory.mkdir(parents=True)
+            except FileExistsError:
+                continue
+            (directory / "steer").mkdir()
+            (directory / EVIDENCE).mkdir()
+            return check_id, directory
+    except OSError as error:
+        raise RealityCheckError(
+            code="checks-directory-unusable",
+            message=f"The checks directory {root} cannot hold checks: {describe(error)}.",
+            remedy="Pass a checks directory this user can write to, or leave it out for .agents/reality-check in "
+            "the working directory.",
+        ) from None
 
 
 def _files(directory: Path, detached: bool) -> dict[str, dict[str, str]]:
@@ -1220,6 +1261,7 @@ def _prompt(
 
 def _resume_prompt(
     request: str,
+    target: str | None,
     directory: Path,
     resumed: Path,
     previous_checks: list[Path],
@@ -1231,6 +1273,7 @@ def _resume_prompt(
 ) -> str:
     return Template((HERE / "resume-prompt.md").read_text(encoding="utf-8")).substitute(
         request=request.strip(),
+        target=RESUMED_TARGET.substitute(target=target) if target else "",
         evidence=_evidence_text(directory),
         earlier_evidence=EARLIER_EVIDENCE.substitute(
             evidence=resumed / EVIDENCE, relative=f"../{resumed.name}/{EVIDENCE}/"

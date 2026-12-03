@@ -3,7 +3,7 @@ You are being invoked through the reality-check smart tool. This is a new/additi
 <request>
 $request
 </request>
-
+$target
 $previous_checks
 $computer_use
 $browser

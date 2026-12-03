@@ -83,14 +83,7 @@ def resolve_agent_provider(agent_provider: AgentProvider | None = None) -> Agent
     for candidate in AGENT_PROVIDERS:
         if installed(candidate):
             return candidate
-    raise RealityCheckError(
-        code="no-agent-provider",
-        message="Model-backed capabilities need an agent provider and none is installed.",
-        remedy=f"Install reality-check with every one: `uv tool install {_install_source('all')}`, or put "
-        + " or ".join(f"[{candidate}]" for candidate in AGENT_PROVIDERS)
-        + " in place of [all] for just one. Use `uv add` instead of `uv tool install` in a project that uses the "
-        "library.",
-    )
+    raise _none_installed()
 
 
 def resolve_intelligence(agent_provider: AgentProvider | None = None, model: str | None = None) -> Intelligence:
@@ -136,6 +129,37 @@ def select_intelligence(
     return intelligence, default_models[agent_provider or AGENT_PROVIDERS[0]] if model is None else model
 
 
+def first_ready_intelligence(default_models: dict[AgentProvider, str]) -> tuple[Intelligence, AgentProvider, str]:
+    """The first installed agent provider in `AGENT_PROVIDERS` order that is ready, its intelligence, and its model.
+
+    Ready means its preflight passes with its default model. When none is ready, a lone installed one raises its own
+    error, and several raise one that names each.
+    """
+    failures: list[tuple[AgentProvider, RealityCheckError]] = []
+    for candidate in AGENT_PROVIDERS:
+        if not installed(candidate):
+            continue
+        model = default_models[candidate]
+        intelligence = resolve_intelligence(candidate, model)
+        try:
+            intelligence.preflight()
+        except RealityCheckError as error:
+            failures.append((candidate, error))
+            continue
+        return intelligence, candidate, model
+    if not failures:
+        raise _none_installed()
+    if len(failures) == 1:
+        raise failures[0][1]
+    raise RealityCheckError(
+        code="no-agent-provider-ready",
+        message="No installed agent provider is ready. "
+        + " ".join(f"{candidate}: {error.message.rstrip('.')}." for candidate, error in failures),
+        remedy="Set up one of them. "
+        + " ".join(f"{candidate}: {error.remedy.rstrip('.')}." for candidate, error in failures),
+    )
+
+
 def state_directory(agent_provider: AgentProvider) -> Path:
     """The platform's per-user state location for the agent provider, where what a later run resumes lives."""
     if sys.platform == "win32":
@@ -155,6 +179,17 @@ def agent_environment(request: AgentRequest) -> dict[str, str]:
         inherited = os.environ.get("PATH")
         variables["PATH"] = os.pathsep.join([*directories, inherited] if inherited else directories)
     return variables
+
+
+def _none_installed() -> RealityCheckError:
+    return RealityCheckError(
+        code="no-agent-provider",
+        message="Model-backed capabilities need an agent provider and none is installed.",
+        remedy=f"Install reality-check with every one: `uv tool install {_install_source('all')}`, or put "
+        + " or ".join(f"[{candidate}]" for candidate in AGENT_PROVIDERS)
+        + " in place of [all] for just one. Use `uv add` instead of `uv tool install` in a project that uses the "
+        "library.",
+    )
 
 
 def _install_source(extra: str) -> str:

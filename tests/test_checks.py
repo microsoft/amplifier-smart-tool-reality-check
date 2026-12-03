@@ -67,12 +67,12 @@ async def test_every_projects_checks_list_newest_first(tmp_path: Path, monkeypat
     first = await ended_check(tmp_path / "shop" / ".agents" / "reality-check", "Check the cart")
     second = await ended_check(tmp_path / "notes", "Check the editor")
 
-    listed = lib.list_checks()
+    listed = lib.list_checks().checks
 
     assert [summary.check_id for summary in listed] == [second.check_id, first.check_id]
     assert listed[0].project.checks_directory == tmp_path / "notes"
     assert listed[1].project.checks_directory == tmp_path / "shop" / ".agents" / "reality-check"
-    assert [summary.request for summary in lib.list_checks(tmp_path / "notes")] == ["Check the editor"]
+    assert [summary.request for summary in lib.list_checks(tmp_path / "notes").checks] == ["Check the editor"]
     assert listed[0].has_report
     assert listed[0].state == "done"
 
@@ -85,7 +85,53 @@ async def test_a_running_check_whose_process_is_gone_lists_as_crashed(tmp_path: 
     record = CheckRecord.model_validate_json(path.read_text(encoding="utf-8"))
     path.write_text(record.model_copy(update={"status": "running", "pid": process.pid}).model_dump_json(), "utf-8")
 
-    assert [summary.state for summary in lib.list_checks()] == ["crashed"]
+    assert [summary.state for summary in lib.list_checks().checks] == ["crashed"]
+
+
+async def test_a_check_whose_record_cannot_be_read_is_listed_as_unreadable_with_why(tmp_path: Path) -> None:
+    readable = await ended_check(tmp_path)
+    unreadable = await ended_check(tmp_path)
+    (unreadable.directory / "check.json").write_text('{"check_id": "from a later version"}', encoding="utf-8")
+
+    listed = lib.list_checks(tmp_path)
+    printed = json.loads(runner.invoke(app, ["list-checks", "--checks-directory", str(tmp_path)]).stdout)
+
+    assert [summary.check_id for summary in listed.checks] == [readable.check_id]
+    [entry] = listed.unreadable
+    assert entry.directory == unreadable.directory
+    assert entry.reason.startswith("Its check.json is not a check record this version reads:")
+    assert "Update reality-check" in entry.remedy
+    assert printed["unreadable"] == [entry.model_dump(mode="json")]
+
+
+@pytest.mark.skipif(sys.platform == "win32" or os.geteuid() == 0, reason="POSIX permissions, which root does not need")
+async def test_a_check_directory_this_user_cannot_open_is_listed_as_unreadable(tmp_path: Path) -> None:
+    closed = await ended_check(tmp_path)
+    closed.directory.chmod(0)
+    try:
+        listed = lib.list_checks(tmp_path)
+    finally:
+        closed.directory.chmod(0o700)
+
+    assert listed.checks == []
+    [entry] = listed.unreadable
+    assert entry.directory == closed.directory
+    assert entry.reason.startswith("Its check.json cannot be read:")
+
+
+@pytest.mark.skipif(sys.platform == "win32" or os.geteuid() == 0, reason="POSIX permissions, which root does not need")
+async def test_a_checks_directory_this_user_cannot_open_is_listed_as_unreadable(tmp_path: Path) -> None:
+    await ended_check(tmp_path)
+    tmp_path.chmod(0)
+    try:
+        listed = lib.list_checks(tmp_path)
+    finally:
+        tmp_path.chmod(0o700)
+
+    assert listed.checks == []
+    [entry] = listed.unreadable
+    assert entry.directory == tmp_path.resolve()
+    assert entry.reason.startswith("The checks directory cannot be read:")
 
 
 def test_a_registry_that_is_not_one_names_its_file(own_registry: Path) -> None:
@@ -138,7 +184,7 @@ async def test_a_resumed_check_names_the_check_it_continues(tmp_path: Path) -> N
 
     assert read.resumes is not None
     assert (read.resumes.check_id, read.resumes.checks_directory) == (first.check_id, tmp_path)
-    assert lib.list_checks()[0].resume == first.check_id
+    assert lib.list_checks().checks[0].resume == first.check_id
 
 
 @pytest.mark.parametrize(
@@ -225,7 +271,7 @@ async def test_the_cli_lists_and_reads_checks(tmp_path: Path) -> None:
     listed = runner.invoke(app, ["list-checks"])
     read = runner.invoke(app, ["read-check", "--check-id", run.check_id, *directory])
 
-    assert [entry["check_id"] for entry in json.loads(listed.stdout)] == [run.check_id]
+    assert [entry["check_id"] for entry in json.loads(listed.stdout)["checks"]] == [run.check_id]
     assert json.loads(read.stdout)["report"] == "# Report\n\nGo: pass"
 
 

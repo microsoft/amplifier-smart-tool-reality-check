@@ -1,7 +1,7 @@
 ---
 smart_tool_format: 1
 name: reality-check
-version: 0.10.0
+version: 0.11.0
 description: >-
   Checks that an app works the way a real user would experience it, on your machine, in a Digital Twin Universe, or in one it sets up for you, and returns evidence for every finding. Use after an agent builds a feature or fix, when passing tests are not enough evidence that a user can do what they came to do
 use_cases:
@@ -58,9 +58,16 @@ requires:
   - name: agent-browser
     purpose: >-
       Drives web apps' UIs headlessly for checks: pages, screenshots, console, and network.
-      `reality-check install` installs it and makes sure a headless browser launches.
+      `reality-check install` installs it and makes sure a headless browser launches. Alpine
+      Linux has no Chrome for Testing, so it needs the distribution's Chromium first.
     optional: true
     install: https://github.com/microsoft/amplifier-smart-tool-reality-check#browser
+  - name: docker
+    purpose: >-
+      Runs the Digital Twin Universe a check sets up when the software does not already run
+      where the check can reach it. Checks of software that already runs do not need it.
+    optional: true
+    install: https://docs.docker.com/get-started/get-docker/
 
 ---
 
@@ -82,45 +89,12 @@ Not for release gates, CI steps, or the same assertions on each change:
 scripted tests are faster and cheaper there, so say that to the caller instead of starting a check.
 Not for unit tests, load testing, or security testing.
 
-## Install
-
-```bash
-# as a CLI
-uv tool install "reality-check[all] @ git+https://github.com/microsoft/amplifier-smart-tool-reality-check@v0.10.0"
-
-# as a library, from another project
-uv add "reality-check[all] @ git+https://github.com/microsoft/amplifier-smart-tool-reality-check@v0.10.0"
-
-# once, without installing
-uvx --from "reality-check[all] @ git+https://github.com/microsoft/amplifier-smart-tool-reality-check@v0.10.0" reality-check --help
-
-# once, to give checks everything they can use
-reality-check install
-
-# once, if the host renders MCP Apps: register `reality-check mcp` as its MCP server, so checks
-# show in the host. `reality-check mcp --help` has the details.
-```
-
-`[all]` brings every agent provider the model-backed capabilities run through. Put
-`[copilot]`, `[amplifier-agent]`, `[codex]`, or `[claude]` in its place for just one, or drop it for the deterministic
-capabilities only.
-
-Verify with `reality-check manifest`, which needs no credentials. Each release is a `v<version>` tag
-and an install stays on its tag, so `uv tool upgrade` does not move it. To upgrade, find the newest release:
-
-```bash
-git ls-remote --tags --refs --sort=-v:refname https://github.com/microsoft/amplifier-smart-tool-reality-check "v*" | head -1
-```
-
-If it is newer than `reality-check --version`, run the install command again with that tag and the extras
-`uv tool list --show-extras` reports, or `uv add` again with the new tag for a library. Update the skill with
-`npx skills add microsoft/amplifier-smart-tool-reality-check#<tag>`. In a host that renders MCP Apps, also make sure
-`reality-check mcp` is registered.
-
 ## Prerequisites
 
 Deterministic capabilities need only `uv`. Model-backed capabilities run through an agent
-provider, the first installed of `copilot`, `amplifier-agent`, `codex`, and `claude`:
+provider, the first installed and signed in of `copilot`, `amplifier-agent`, `codex`, and
+`claude`. Each is an extra of the package of the same name, and `[all]` brings every one; signing
+in alone does not install it:
 
 - `copilot`: GitHub Copilot, signed in as the GitHub CLI's user. `gh` must be installed and
   `gh auth login` completed with an account that has a Copilot subscription.
@@ -137,7 +111,14 @@ provider, the first installed of `copilot`, `amplifier-agent`, `codex`, and `cla
   [authentication](https://code.claude.com/docs/en/agent-sdk/quickstart).
 
 Without one, a model-backed capability fails immediately and names what to configure; it never falls back to a deterministic answer.
+A check that sets up a Digital Twin Universe needs Docker installed and running. A check of software that already runs does not.
 Runs on Linux, macOS, and Windows.
+
+## Setup
+
+Once per machine, run `reality-check install`: it gives checks everything they can use, and names each step left to do by hand, such as granting Accessibility and Screen Recording on macOS.
+`reality-check install --help` has what each platform needs.
+In a host that renders MCP Apps, register `reality-check mcp` as its MCP server so checks show in the host, as `reality-check mcp --help` says.
 
 ## Running Checks
 

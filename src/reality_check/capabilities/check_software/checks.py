@@ -20,8 +20,10 @@ from reality_check.capabilities.check_software.record import (
     read_atomically,
 )
 from reality_check.capabilities.check_software.registry import project_root, registered_projects
+from reality_check.processes import describe
 from reality_check.schemas import (
     CheckDetail,
+    CheckList,
     CheckRecord,
     CheckReference,
     CheckSummary,
@@ -29,6 +31,7 @@ from reality_check.schemas import (
     EvidenceFile,
     Project,
     RealityCheckError,
+    UnreadableCheck,
 )
 
 MAX_EVIDENCE_BYTES = 50 * 1024 * 1024
@@ -50,20 +53,26 @@ PATH_CHARACTERS = r"[^\s()\[\]<>\"'`]"
 PATH_END = r"[^\s()\[\]<>\"'`.,;:!?]"
 
 
-def list_checks(checks_directory: Path | None = None) -> list[CheckSummary]:
-    """Every check in `checks_directory`, or in every registered project when it is None, newest first."""
+def list_checks(checks_directory: Path | None = None) -> CheckList:
+    """Every check in `checks_directory`, or in every registered project when it is None, newest first.
+
+    A check whose record cannot be read is named in `unreadable` rather than left out unseen.
+    """
     projects = registered_projects() if checks_directory is None else [_project(checks_directory.resolve())]
-    summaries = [
-        _summary(record, project, project.checks_directory / record.check_id)
-        for project in projects
-        for record in _records(project.checks_directory)
-    ]
-    return sorted(summaries, key=lambda summary: summary.started_at, reverse=True)
+    summaries: list[CheckSummary] = []
+    unreadable: list[UnreadableCheck] = []
+    for project in projects:
+        records, failed = _records(project.checks_directory)
+        summaries += [_summary(record, project, project.checks_directory / record.check_id) for record in records]
+        unreadable += failed
+    return CheckList(
+        checks=sorted(summaries, key=lambda summary: summary.started_at, reverse=True), unreadable=unreadable
+    )
 
 
 def newest_records(checks_directory: Path, count: int) -> list[CheckRecord]:
     """The newest `count` checks' records in `checks_directory`, newest first, read without the project registry."""
-    return sorted(_records(checks_directory), key=lambda record: record.started_at, reverse=True)[:count]
+    return sorted(_records(checks_directory)[0], key=lambda record: record.started_at, reverse=True)[:count]
 
 
 def running_check_processes() -> set[int]:
@@ -71,7 +80,7 @@ def running_check_processes() -> set[int]:
     return {
         record.pid
         for project in registered_projects()
-        for record in _records(project.checks_directory)
+        for record in _records(project.checks_directory)[0]
         if record.pid is not None and check_state(record) == "running"
     }
 
@@ -143,17 +152,55 @@ def _project(checks_directory: Path) -> Project:
     return Project(root=project_root(checks_directory), checks_directory=checks_directory)
 
 
-def _records(checks_directory: Path) -> list[CheckRecord]:
-    records = []
-    for path in checks_directory.glob(f"*/{RECORD}"):
-        if not CHECK_ID_PATTERN.match(path.parent.name):
+def _records(checks_directory: Path) -> tuple[list[CheckRecord], list[UnreadableCheck]]:
+    """The records of the checks in `checks_directory`, and the directories that cannot be read: it, or checks in it."""
+    records: list[CheckRecord] = []
+    unreadable: list[UnreadableCheck] = []
+    # Listed so that it raises, since a glob passes over a directory this user cannot open as if it were empty.
+    try:
+        entries = list(checks_directory.iterdir())
+    except FileNotFoundError:
+        # No check was kept here yet, or the project's folder is gone.
+        return records, unreadable
+    except OSError as error:
+        unreadable.append(
+            UnreadableCheck(
+                directory=checks_directory,
+                reason=f"The checks directory cannot be read: {describe(error)}.",
+                remedy=f"Make {checks_directory} readable to this user, or move its checks somewhere it can read.",
+            )
+        )
+        return records, unreadable
+    # Each check directory, not each record, so a directory this user cannot open is named rather than passed over.
+    for directory in entries:
+        if not CHECK_ID_PATTERN.match(directory.name) or not directory.is_dir():
             continue
+        path = directory / RECORD
         try:
+            # Every record is written aside and renamed into place, so one read here is whole, never half written.
             records.append(CheckRecord.model_validate_json(read_atomically(path)))
-        except (OSError, ValidationError):
-            # A record being written for the first time, or one this version cannot read, is left out of the list.
+        except FileNotFoundError:
+            # A check starting, whose record is not written yet, or one deleted since it was found.
             continue
-    return records
+        except (OSError, UnicodeDecodeError) as error:
+            unreadable.append(
+                UnreadableCheck(
+                    directory=directory,
+                    reason=f"Its {RECORD} cannot be read: {describe(error)}.",
+                    remedy=f"Make {directory} and its {RECORD} readable to this user, or move the check out of "
+                    f"{checks_directory}.",
+                )
+            )
+        except ValidationError as error:
+            unreadable.append(
+                UnreadableCheck(
+                    directory=directory,
+                    reason=f"Its {RECORD} is not a check record this version reads: {error.errors()[0]['msg']}.",
+                    remedy="Update reality-check if a newer version started the check; otherwise read the check's "
+                    f"files directly, or move it out of {checks_directory}.",
+                )
+            )
+    return records, unreadable
 
 
 def _summary(record: CheckRecord, project: Project, directory: Path) -> CheckSummary:

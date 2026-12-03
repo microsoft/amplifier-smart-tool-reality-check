@@ -13,7 +13,6 @@ import time
 from types import FrameType
 from typing import Annotated, Any
 
-from pydantic import TypeAdapter
 import typer
 
 # Typer 0.27 vendors Click, so a command that overrides Click's own hooks has to speak the vendored types.
@@ -33,7 +32,7 @@ from reality_check.schemas import (
     AgentProvider,
     AskFirst,
     CheckEvent,
-    CheckSummary,
+    Image,
     RealityCheckError,
     ReasoningEffort,
     brief,
@@ -161,7 +160,8 @@ def check_software(
         Path, typer.Option("--checks-directory", help="Where checks are kept.")
     ] = DEFAULT_CHECKS_DIRECTORY,
     agent_provider: Annotated[
-        AgentProvider | None, typer.Option("--agent-provider", help="The first installed when omitted.")
+        AgentProvider | None,
+        typer.Option("--agent-provider", help="The first installed one that is signed in when omitted."),
     ] = None,
     model: Annotated[str | None, typer.Option("--model", help="The agent provider's default when omitted.")] = None,
     reasoning_effort: Annotated[
@@ -183,6 +183,7 @@ def check_software(
     ] = False,
 ) -> None:
     """Check software as a user would, printing each event as a JSON line. Model-backed."""
+    shown = [_read_image(path) for path in images or []]
     code = asyncio.run(
         _check(
             lib.check_software(
@@ -197,7 +198,7 @@ def check_software(
                 model=model,
                 reasoning_effort=reasoning_effort,
                 timeout_seconds=timeout_seconds,
-                images=images,
+                images=shown or None,
                 origin=origin,
                 detach=detach,
             ),
@@ -265,8 +266,8 @@ def list_checks(
         typer.Option("--checks-directory", help="Only the checks kept here; every project's when left out."),
     ] = None,
 ) -> None:
-    """Print every check, newest first, as JSON. Deterministic."""
-    typer.echo(TypeAdapter(list[CheckSummary]).dump_json(lib.list_checks(checks_directory=checks_directory), indent=2))
+    """Print every check, newest first, and those that cannot be read, as JSON. Deterministic."""
+    typer.echo(lib.list_checks(checks_directory=checks_directory).model_dump_json(indent=2))
 
 
 @app.command()
@@ -374,6 +375,18 @@ def using_browser_skill() -> None:
 def gathering_evidence_skill() -> None:
     """Print the skill for what evidence to gather and where to put it. Deterministic."""
     typer.echo(lib.gathering_evidence_skill())
+
+
+def _read_image(path: Path) -> Image:
+    """The image file at `path` as the library takes it, by name and content."""
+    try:
+        return Image(name=path.name, data=path.read_bytes())
+    except OSError as error:
+        raise RealityCheckError(
+            code="image-not-found",
+            message=f"The image {path.resolve()} cannot be read: {error.strerror or error}.",
+            remedy="Name each image file relative to the working directory, or absolute, and readable by this user.",
+        ) from None
 
 
 async def _check(starting: Coroutine[Any, Any, lib.CheckRun], detach: bool) -> int:

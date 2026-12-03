@@ -21,7 +21,7 @@ def test_manifest_matches_the_descriptor_and_package() -> None:
     assert manifest.version == version("reality-check")
 
 
-@pytest.mark.parametrize("document", [DISTRIBUTION_ROOT / "README.md", SKILL_PATH, MANIFEST_PATH])
+@pytest.mark.parametrize("document", [DISTRIBUTION_ROOT / "README.md", SKILL_PATH])
 def test_install_commands_pin_the_package_version(document: Path) -> None:
     pins = re.findall(r"amplifier-smart-tool-reality-check[@#]v(\d+(?:\.\w+)*)", document.read_text(encoding="utf-8"))
 

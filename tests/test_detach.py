@@ -19,7 +19,7 @@ from reality_check.capabilities.check_software import check
 from reality_check.capabilities.check_software.record import read_atomically
 from reality_check.cli import app
 from reality_check.processes import CHECK_ID_VARIABLE
-from reality_check.schemas import CheckRecord, RealityCheckError
+from reality_check.schemas import CheckRecord, Image, RealityCheckError
 
 # A detached check starts a Python process of its own, which takes a while to import the library.
 DETACHED_TIMEOUT_SECONDS = 30
@@ -71,6 +71,18 @@ async def test_a_detached_check_runs_in_its_own_process_and_its_handle_follows_i
     log = (run.directory / "process.log").read_text(encoding="utf-8")
     assert "printed by the agent" in log
     assert "warned by the agent" in log
+
+
+async def test_a_detached_check_gets_its_images_whole(detached: Callable[[str], None]) -> None:
+    detached("finishes")
+    # Every byte value, so one that is not text crosses to the check's process too.
+    data = bytes(range(256))
+
+    run = await lib.check_software("Check the page", images=[Image(name="bug.png", data=data)], detach=True)
+    await asyncio.wait_for(run.result(), DETACHED_TIMEOUT_SECONDS)
+
+    assert record_of(run).images == [run.directory / "images" / "bug.png"]
+    assert (run.directory / "images" / "bug.png").read_bytes() == data
 
 
 async def test_a_detached_check_outlives_its_handle_and_stops_when_cancelled(
@@ -128,7 +140,7 @@ async def test_a_detached_check_keeps_running_when_its_caller_is_gone_before_the
     await asyncio.to_thread(process.wait, DETACHED_TIMEOUT_SECONDS)
 
     async def started() -> str:
-        while not (checks := await asyncio.to_thread(lib.list_checks, Path(".agents/reality-check"))):
+        while not (checks := (await asyncio.to_thread(lib.list_checks, Path(".agents/reality-check"))).checks):
             await asyncio.sleep(0.05)
         return checks[0].check_id
 

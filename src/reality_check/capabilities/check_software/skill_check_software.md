@@ -1,6 +1,6 @@
 `check-software` checks software the way a real user would.
 An agent investigates the request, reaches and uses the software, gathers evidence such as screenshots, requests, console messages, and timings, and ends with a Markdown report.
-A check runs for minutes, often longer than an agent's shell timeout, and prints every event as it goes.
+A check runs for minutes, often longer than an agent's shell timeout, and prints its events as it goes.
 
 Use it to check a feature or fix as a user would, or to find out why a scripted test fails.
 Do not use it as a release gate or a CI step, or to run the same assertions again on each change.
@@ -11,7 +11,7 @@ Follow it with `read-check-activity`, whose `--help` says how to read only what 
 
 ```bash
 reality-check check-software --request "Check that a new user can sign up and send a message" \
-  --target http://localhost:3000 --detach --origin claude-code:<session id>
+  --target http://localhost:3000 --detach --origin "claude-code:<session id>"
 reality-check read-check-activity --check-id 20261013-142501-3f9a1c --tail-events 3
 reality-check read-check-activity --check-id 20261013-142501-3f9a1c --after-event 48   # again until it ends
 reality-check steer-check --check-id 20261013-142501-3f9a1c --message "Use the test account in notes.md"
@@ -21,7 +21,7 @@ reality-check cancel-check --check-id 20261013-142501-3f9a1c
 When you do not get its `started` event, find the check in `list-checks` by its request and origin before you start it again, since each start runs another agent.
 
 Leave out `--detach` when the check should stop when your process does, or when a script needs the exit code to say how the check ended.
-check-software's stdout is every event, tens of kilobytes for a short check and far more for a long one.
+Its stdout streams the events, tens of kilobytes for a short check and far more for a long one.
 That is why it is best to run it in the background with its output in a file:
 
 ```bash
@@ -59,16 +59,16 @@ Checks take at least a few minutes, with more complex or generic asks possibly t
 
   ```bash
   reality-check check-software --request "Check the new export button on /reports" \
-    --target http://localhost:3000 --detach --origin claude-code:<session id>
+    --target http://localhost:3000 --detach --origin "claude-code:<session id>"
   reality-check check-software --request "Check that a new user gets the welcome page after sign-up" \
-    --target http://localhost:3000 --detach --origin claude-code:<session id>
+    --target http://localhost:3000 --detach --origin "claude-code:<session id>"
   ```
 - Set the app up once for many checks: `--keep-running` on the first, then what it left running as the `--target` of the next ones.
 - After a fix, recheck with `--resume`: the agent already knows the app and runs its scripts again.
 - When a check runs longer than it should, steer it to finish:
   `reality-check steer-check --check-id <check id> --message "Finish up and report what you checked"`.
 - The model and reasoning effort are a way to trade off quality for time and cost. A faster model or a lower
-  effort suits a narrow check, such as `gpt-6.1-terra` rather than `gpt-6.1-sol`,
+  effort suits a narrow check, such as `gpt-6.1-terra` rather than `gpt-6.2-sol`,
   `claude-sonnet-5-5` rather than `claude-opus-5-5`, or `--reasoning-effort low`.
   On copilot, `balance`, `hydrafusion`, and `hydrafusion-max` run Copilot Fusion Standard, High, and
   Max, which pick the models for each turn and whether others review it; they take no reasoning
@@ -80,9 +80,11 @@ Checks take at least a few minutes, with more complex or generic asks possibly t
 - `--request TEXT`: what to check, in plain words. Required. It may name files, read relative to
   the working directory; a Markdown file is ordinary context. On `--resume`, the next message.
 - `--target TARGET`: where the software is: a URL, a universe id, a profile, a path, or a
-  description. Leave it out when the request says.
+  description. Leave it out when the request says. On `--resume`, only to move the check somewhere
+  new.
 - `--resume CHECK_ID`: an earlier check to continue, in the same agent session on the same agent
-  provider. Any check that is not running: `done`, `cancelled`, `timed-out`, or `crashed`.
+  provider. Any check that is not running and kept its session: `done`, `cancelled`, `timed-out`,
+  `failed`, or `crashed`.
 - `--previous-checks PATH`: an earlier check's directory, repeatable. The agent gets the paths,
   also on `--resume`; the request says what to do with them, such as "compare against the earlier
   check".
@@ -94,24 +96,25 @@ Checks take at least a few minutes, with more complex or generic asks possibly t
   Without it, the agent destroys what it launched. It never destroys what it did not start.
 - `--checks-directory PATH`: where checks are kept, default `.agents/reality-check` relative to
   the working directory.
-- `--agent-provider copilot|amplifier-agent|codex|claude`: the first installed when omitted,
-  `copilot` first; on `--resume`, the resumed check's.
+- `--agent-provider copilot|amplifier-agent|codex|claude`: the first installed one that is signed
+  in when omitted, `copilot` first; on `--resume`, the resumed check's.
 - `--model MODEL`: the agent provider's default when omitted. Only the models
-  `reality-check list-intelligence-models` lists run.
+  `reality-check list-intelligence-models` lists run. Name `--agent-provider` with it; without one,
+  the model runs on the first installed agent provider.
 - `--reasoning-effort low|medium|high|xhigh|max`: `medium` when omitted, and none for a model that
   takes none, such as `auto`.
 - `--timeout-seconds N`: how long the check may run; no limit when omitted.
-- `--image PATH`: an image shown to the agent with the request, such as a screenshot of the bug;
-  repeatable. PNG, JPEG, GIF, or WebP, on a model with `vision`.
+- `--image PATH`: an image file shown to the agent with the request, such as a screenshot of the
+  bug; repeatable. PNG, JPEG, GIF, or WebP, on a model with `vision`.
 - `--origin TEXT`: who starts the check, such as `app` or `claude-code:<session id>`, kept in
   `check.json` and on its events; default `unknown`.
 - `--detach`: run the check in a process of its own that outlives this one; print the `started`
   event and exit 0, or exit 1 with why it did not start.
-- Library: `check_software(request, target=None, resume=None, previous_checks=None, ask_first="when-off",
-  keep_running=False, checks_directory=Path(".agents/reality-check"), agent_provider=None,
-  model=None, reasoning_effort=None, timeout_seconds=None (no limit), images=None, origin="unknown",
-  detach=False, intelligence=None)`, which returns a `CheckRun` with `check_id`, `directory`,
-  `events()`, `steer(message)`, `cancel()`, and `result()`.
+- Library: `check_software` takes the same arguments in snake_case, with the same defaults, and
+  returns a `CheckRun` with `check_id`, `directory`, `events()`, `steer(message)`, `cancel()`, and
+  `result()`. `images` takes each image itself, as `Image(name="signup-error.png", data=...)`, so the
+  caller need not share a filesystem with the check. `intelligence` runs the agent through the
+  `Intelligence` given in place of an agent provider, such as a fake in tests; not with `detach`.
 
 ## Result
 
@@ -126,7 +129,7 @@ The kinds:
 - `tool`: a tool call (`data.phase` `call`) or its result (`result`), paired by `data.tool_call_id`; the full arguments and result are in `events.jsonl`.
 - `steered`: a steering message was delivered.
 - `finished`: always last when the check ends; `data` is the result.
-- `failed`: always last when the check fails; `data` has `code`, `message`, and `remedy`. A timeout is `check-timeout`, with the result in `data.result`.
+- `failed`: always last when the check fails; `data` has `code`, `message`, and `remedy`. A timeout is `check-timeout`, with the result in `data.result`; an agent that ended without a report is `no-report`.
 
 The result: `check_id`, `status` (`done`, `cancelled`, or `timed-out`), `session_id`, `agent_provider`, `report` (Markdown, never cut), `directory`, `next` (the exact command that resumes the check), `timeout_seconds`, `elapsed_seconds`, and `usage` (tokens and billing, summed over model calls).
 
@@ -140,6 +143,7 @@ The report starts with a short summary, then Needs attention, Observations, What
 It gives a verdict per item asked about, pass, fail, or not checked, with the evidence files each stands on, relative to the check's directory.
 Not checked is never a pass. What was checked also names the parts next to those items that the check did not cover.
 Tell the user, in plain words, what the check found, not only what you changed: the verdicts, each failure's step, action, and what was recorded, what was not checked, and the report's path.
+Show them the check too, as `reality-check app --help` says.
 Next steps suggest investigations, fixes, and rechecks; act on them within the caller's authorized scope, and ask before anything that needs further approval.
 When they offer a broader check, pass the offer on to the user with the parts it would cover. Start it only when the user asks or the caller's instructions already call for it.
 
