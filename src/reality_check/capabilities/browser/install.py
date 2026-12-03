@@ -77,12 +77,14 @@ def install_browser() -> BrowserInstall:
     if not already:
         _download(target)
     failures = launch_failures(executable)
+    browsers: Path | None = None
     if failures:
         daemon = [failure.message for failure in failures if failure.check == DAEMON_CHECK]
         if daemon:
             raise _daemon_failed(executable, daemon)
         already = False
         with_dependencies = _install_browser(target, executable, failures)
+        browsers = chrome.browsers_directory()
         failures = launch_failures(executable)
         if failures:
             raise _does_not_launch(target, executable, with_dependencies, failures)
@@ -90,6 +92,7 @@ def install_browser() -> BrowserInstall:
         version=VERSION,
         executable=executable,
         skills_directory=skills_directory(),
+        browsers_directory=browsers,
         already_installed=already,
         remaining_step=_remaining_step(target, executable),
     )

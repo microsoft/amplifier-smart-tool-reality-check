@@ -9,6 +9,8 @@
 - A timed-out check's report is no longer cut in its `failed` event.
 - An unusable checks directory or `app --port` gives a clear error instead of a traceback.
 - If Copilot SDK does not start, the error also points to other possible issues.
+- With the `codex` agent provider, a check no longer copies its skills into the project's `.agents/skills`. Codex reads them where they are.
+- `install` reports `browsers_directory` for the browser: the folder that holds Chrome for Testing when it had to get one.
 - Updated docs.
 
 ## 0.10.0 (2026-11-30)

@@ -504,6 +504,10 @@ class BrowserInstall(BaseModel):
     version: str
     executable: Path = Field(description="The agent-browser binary")
     skills_directory: Path = Field(description="agent-browser's skills, found through `AGENT_BROWSER_SKILLS_DIR`")
+    browsers_directory: Path | None = Field(
+        description="The folder that holds Chrome for Testing, as `chrome-<version>`, when no browser launched and "
+        "this run had to get one; None when a browser launched already"
+    )
     already_installed: bool = Field(
         description="Whether it was there already and a browser launched, so nothing was downloaded"
     )

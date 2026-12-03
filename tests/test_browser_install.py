@@ -243,6 +243,7 @@ def test_install_downloads_the_binary_and_only_the_skills_and_license_from_the_p
     if sys.platform != "win32":
         assert installed.executable.stat().st_mode & stat.S_IXUSR
     assert installed.skills_directory == release.directory / "skill-data"
+    assert installed.browsers_directory is None
     assert sorted(
         str(path.relative_to(release.directory)) for path in release.directory.rglob("*") if path.is_file()
     ) == [
@@ -301,6 +302,7 @@ def test_with_no_browser_it_installs_chrome_with_system_libraries_only_when_it_c
     installed = install.install_browser()
 
     assert release.browser_installs() == [arguments]
+    assert installed.browsers_directory == release.chrome.parent
     assert not installed.already_installed
 
 
@@ -352,6 +354,7 @@ def test_linux_arm64_with_no_browser_unpacks_chrome_for_testing_where_agent_brow
     assert list(release.chrome.parent.iterdir()) == [release.chrome]
     assert release.browser_installs() == []
     assert release.package_runs() == []
+    assert installed.browsers_directory == release.chrome.parent
     assert not installed.already_installed
 
 

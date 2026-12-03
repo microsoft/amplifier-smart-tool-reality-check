@@ -59,9 +59,10 @@ JSON with `installed`, `not_installed`, and `complete`. Each entry in `installed
 `remaining_step` (what the user still does by hand, or null). A `computer-use` entry adds `target`
 (`windows`, `wsl`, `linux`, or `macos`: the desktop checks drive), and its `executable` is the
 cua-driver checks run. A `browser` entry's `executable` is agent-browser, and it adds
-`skills_directory`, which agent-browser finds through `AGENT_BROWSER_SKILLS_DIR`. Each entry in
-`not_installed` has `component`, `code`, `message`, `remedy`, and `unsupported` (true when this
-machine cannot run it as it is, such as computer use with no desktop).
+`skills_directory`, which agent-browser finds through `AGENT_BROWSER_SKILLS_DIR`, and
+`browsers_directory` (the folder that holds Chrome for Testing when this run had to get one, or
+null). Each entry in `not_installed` has `component`, `code`, `message`, `remedy`, and `unsupported`
+(true when this machine cannot run it as it is, such as computer use with no desktop).
 
 `complete` is true when everything asked for is installed; with no `--component`, when everything
 this machine supports is. The command exits 1 when `complete` is false.
@@ -76,6 +77,7 @@ On Linux without a desktop:
       "version": "0.41.1",
       "executable": "/home/ada/.local/share/reality-check/agent-browser/0.41.1/bin/agent-browser",
       "skills_directory": "/home/ada/.local/share/reality-check/agent-browser/0.41.1/skill-data",
+      "browsers_directory": null,
       "already_installed": true,
       "remaining_step": null
     }

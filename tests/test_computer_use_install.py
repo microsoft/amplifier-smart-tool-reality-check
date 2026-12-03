@@ -312,6 +312,7 @@ def browser_already_here(monkeypatch: pytest.MonkeyPatch) -> None:
         version="0.41.1",
         executable=Path("/agent-browser"),
         skills_directory=Path("/skill-data"),
+        browsers_directory=None,
         already_installed=True,
         remaining_step=None,
     )
