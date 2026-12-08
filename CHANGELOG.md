@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.11.2 (2026-12-08)
+
+- Updated Amplifier Agent to 0.31.2.
+
 ## 0.11.1 (2026-12-07)
 
 - Updated Amplifier Agent to 0.31.1. With the `amplifier-agent` agent provider, the checking agent now sees the screenshots it opens.

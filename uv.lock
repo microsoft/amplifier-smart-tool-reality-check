@@ -115,16 +115,16 @@ wheels = [
 
 [[package]]
 name = "amplifier-agent"
-version = "0.31.1"
-source = { git = "https://github.com/microsoft/amplifier-agent?subdirectory=packages%2Fpython#f7d466c479a9c651f6155c41130ca9ecbc266819" }
+version = "0.31.2"
+source = { git = "https://github.com/microsoft/amplifier-agent?subdirectory=packages%2Fpython#6f361d42c7d7f47266e13dc079c39ad74e5e2395" }
 dependencies = [
     { name = "amplifier-agent-engine" },
 ]
 
 [[package]]
 name = "amplifier-agent-engine"
-version = "0.31.1"
-source = { git = "https://github.com/microsoft/amplifier-agent?subdirectory=packages%2Fengine#f7d466c479a9c651f6155c41130ca9ecbc266819" }
+version = "0.31.2"
+source = { git = "https://github.com/microsoft/amplifier-agent?subdirectory=packages%2Fengine#6f361d42c7d7f47266e13dc079c39ad74e5e2395" }
 dependencies = [
     { name = "amplifier-core" },
     { name = "amplifier-foundation" },
@@ -2040,7 +2040,7 @@ wheels = [
 
 [[package]]
 name = "reality-check"
-version = "0.11.1"
+version = "0.11.2"
 source = { editable = "." }
 default-groups = "all"
 dependencies = [
