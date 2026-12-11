@@ -73,7 +73,7 @@ reality-check read-check --check-id CHECK_ID
 # Other
 reality-check app   # or mcp, to serve it to an MCP client
 reality-check list-intelligence-models
-reality-check reaching-software-skill # or using-software-skill, using-computer-use-skill, using-browser-skill, gathering-evidence-skill
+reality-check reaching-software-skill # or using-software-skill, using-computer-use-skill, using-browser-skill, gathering-evidence-skill, checking-ux-skill
 reality-check install
 ```
 
@@ -97,10 +97,10 @@ Install the agent skill and the tool:
 
 ```bash
 # Install the Agent Skill so your agent knows about it.
-npx skills add microsoft/amplifier-smart-tool-reality-check#v0.11.3
+npx skills add microsoft/amplifier-smart-tool-reality-check#v0.11.4
 # If that fails, copy this repository's skills/reality-check folder into your agent's skills folder.
 # Choose the provider(s) you want: [all], [copilot], [amplifier-agent], [codex], or [claude]
-uv tool install "reality-check[all] @ git+https://github.com/microsoft/amplifier-smart-tool-reality-check@v0.11.3"
+uv tool install "reality-check[all] @ git+https://github.com/microsoft/amplifier-smart-tool-reality-check@v0.11.4"
 # Once, to give checks everything they can use
 reality-check install
 # If your agent shows MCP Apps, register `reality-check mcp` as its MCP server to see checks in the chat.
@@ -110,7 +110,7 @@ reality-check install
 To use it as a library:
 
 ```bash
-uv add "reality-check[all] @ git+https://github.com/microsoft/amplifier-smart-tool-reality-check@v0.11.3"
+uv add "reality-check[all] @ git+https://github.com/microsoft/amplifier-smart-tool-reality-check@v0.11.4"
 ```
 
 To uninstall:

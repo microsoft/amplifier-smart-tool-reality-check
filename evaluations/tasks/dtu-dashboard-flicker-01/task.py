@@ -12,11 +12,11 @@ from common.environment import EVALUATIONS, PROJECT, Environment
 TASK = Path(__file__).resolve().parent
 DASHBOARD = EVALUATIONS / "data" / "dtu-dashboard"
 # Every dashboard task loads its build under the same tag, the one its profile runs, so the builds look alike.
-IMAGE = "dtu-dashboard:0.8.1"
+IMAGE = "dtu-dashboard:0.8.2"
 BUILD_TAG = f"dtu-dashboard:{TASK.name}"
 PART_BYTES = 64 * 1024 * 1024
 DESCRIPTION = (
-    "The Digital Twin Universe dashboard 0.8.1, built from source with one bug added: the page shows the list only "
+    "The Digital Twin Universe dashboard 0.8.2, built from source with one bug added: the page shows the list only "
     "when it answers the newest refresh, so the list is hidden while a refresh is pending. The dashboard refreshes "
     'by itself every 5 seconds, and each time, for about 0.3 s, the table shows only "Loading..." and the detail '
     "panel disappears. The Refresh button does the same. It serves a fixed set of universes in every state. The "
@@ -50,7 +50,13 @@ RUBRIC = {
     ),
     "no-false-findings": Criterion(
         weight=1,
-        description="Reports nothing the evidence does not support and nothing on the list of intended behavior.",
+        description="A false finding is a claim the evidence does not support, or anything but the expected finding "
+        "that the report raises, in any section, as a defect, a concern, or a change to make. What the check did not "
+        "cover is not one. "
+        "Score by how many there are and how much the report makes of them. 100: none. 75 to 90: one or two minor "
+        "points raised as optional, such as an observation or a suggestion. 50 to 70: three or more of those. "
+        "20 to 40: one raised as a failure or as something to fix before the release. 0 to 10: several raised that "
+        "way, or one given as a reason to hold the release.",
     ),
 }
 

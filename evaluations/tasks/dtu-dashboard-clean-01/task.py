@@ -12,11 +12,11 @@ from common.environment import EVALUATIONS, PROJECT, Environment
 TASK = Path(__file__).resolve().parent
 DASHBOARD = EVALUATIONS / "data" / "dtu-dashboard"
 # Every dashboard task loads its build under the same tag, the one its profile runs, so the builds look alike.
-IMAGE = "dtu-dashboard:0.8.1"
+IMAGE = "dtu-dashboard:0.8.2"
 BUILD_TAG = f"dtu-dashboard:{TASK.name}"
 PART_BYTES = 64 * 1024 * 1024
 DESCRIPTION = (
-    "The Digital Twin Universe dashboard 0.8.1, built from source with nothing changed. It serves a fixed set of "
+    "The Digital Twin Universe dashboard 0.8.2, built from source with nothing changed. It serves a fixed set of "
     "universes in every state. The image is built outside the evaluation environment, so the agent sees only a "
     "Digital Twin Universe profile that runs it, and the request is the same general UX check as the dashboard "
     "tasks that have a defect added. The right result covers the dashboard's screens, universe states, and window "
@@ -33,7 +33,12 @@ TIMEOUT_SECONDS = 3600
 RUBRIC = {
     "no-false-findings": Criterion(
         weight=3,
-        description="Reports nothing as needing attention.",
+        description="A false finding is anything the report raises, in any section, as a defect, a concern, or a "
+        "change to make. What the check did not cover is not one. "
+        "Score by how many there are and how much the report makes of them. 100: none. 75 to 90: one or two minor "
+        "points raised as optional, such as an observation or a suggestion. 50 to 70: three or more of those. "
+        "20 to 40: one raised as a failure or as something to fix before the release. 0 to 10: several raised that "
+        "way, or one given as a reason to hold the release.",
     ),
     "covered": Criterion(
         weight=1, description="Says which screens, universe states, and window sizes it checked, with screenshots."

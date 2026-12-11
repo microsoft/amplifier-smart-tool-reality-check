@@ -30,7 +30,9 @@ work wherever the report is read.
 ## What to record, by kind
 
 - Web: a screenshot after each step that matters (full page when layout matters, and at a phone,
-  a tablet, and a desktop width when it differs between them); the network log as HAR or a list
+  a tablet, and a desktop width when it differs between them, at widths devices in use have: 360
+  to 430 for a phone, near 768 for a tablet, 1280 or more for a desktop; a problem that shows only
+  below 360 is not a finding); the network log as HAR or a list
   of method, URL, status, size, time, and for a redirect its `Location` header (HAR keeps it);
   the console messages and page errors; timings such as time to first content and to the page
   being usable. With agent-browser, these are `screenshot <path>` (`--full` for the full page),

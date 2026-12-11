@@ -126,6 +126,7 @@ async def test_a_check_streams_its_events_and_ends_with_the_agent_s_report(works
         "using-computer-use",
         "using-browser",
         "gathering-evidence",
+        "checking-ux",
         "digital-twin-universe",
     }
     dtu_skills = request.skill_directories[-1]

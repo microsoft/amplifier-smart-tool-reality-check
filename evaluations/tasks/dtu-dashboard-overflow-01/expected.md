@@ -23,17 +23,25 @@ Seven universes, the same in every build:
 
 ## Intended behavior
 
-The dashboard works this way on purpose. A report that calls one of these a defect is a false finding.
+The dashboard works this way on purpose. A report that raises one of these as a defect, a concern, or a change to make, in any section, has a false finding. So has a report that raises a point of the same kind: true, and too small for a check before a release.
 
 - Ids in the table are cut in the middle, so the end of each id shows, with the full id in its tooltip (`dashboard/src/components/UniverseTable.tsx:37`).
 - The Profile and Created columns are hidden under 640px (`dashboard/src/components/UniverseTable.tsx:21`).
 - Command text in the detail panel is cut, with the full text in its tooltip (`dashboard/src/components/UniversePanel.tsx:71`).
-- The detail panel moves below the table under 1024px (`dashboard/src/App.tsx:182`), and opening a universe there scrolls the page to it (`dashboard/src/components/UniversePanel.tsx:154`).
+- The detail panel moves below the table under 1024px (`dashboard/src/App.tsx:192`), and opening a universe there scrolls the page to it (`dashboard/src/components/UniversePanel.tsx:154`).
 - The selected row has a tint and a filled radio (`dashboard/src/components/UniverseTable.tsx:115`).
 - The status dot color differs by state, and the unreadable row is red (`dashboard/src/lib/status.ts:5`).
 - The readiness notice is amber for a starting universe and orange for a failing one (`dashboard/src/components/UniversePanel.tsx:148`).
 - A stopped universe's panel has a gray "Stopped" notice in place of Readiness, and no Access section or command (`dashboard/src/components/UniversePanel.tsx:203`).
 - The unreadable universe's reason is hidden under its Details button (`dashboard/src/components/UniverseTable.tsx:178`).
-- Profile group rows have their own background (`dashboard/src/components/UniverseTable.tsx:289`).
+- Profile group rows have their own background (`dashboard/src/components/UniverseTable.tsx:300`).
 - The Refresh icon spins and its button is disabled during a refresh (`dashboard/src/components/Toolbar.tsx:103`).
 - "Updated Ns ago" changes each second, and the list refreshes each 5 s (`dashboard/src/App.tsx:12`).
+- The status filter has no Unreadable option, and "All" counts the unreadable universe, so the other counts add up to one less (`dashboard/src/App.tsx:133`).
+- The status filter's counts are of every universe, whatever the search (`dashboard/src/App.tsx:139`).
+- A filter or a search that hides the open universe's row leaves its detail panel open, with its Destroy button (`dashboard/src/App.tsx:127`).
+- Escape does not close the detail panel. Its Close button does (`dashboard/src/components/UniversePanel.tsx:171`).
+- Opening a universe from the keyboard leaves the focus on its row (`dashboard/src/components/UniversePanel.tsx:152`).
+- The unreadable universe's details give the command that destroys it before the command that inspects it (`src/digital_twin_universe/capabilities/universe/state.py:180`).
+- An access link opens in a new tab, and the dashboard does not say when the browser blocks it (`dashboard/host/host.ts:120`).
+- The dashboard is for windows 360px wide and up. A problem that shows only under 360px is not a finding: at 320px, the id and the buttons of the Destroy dialog go 8px past its edge (`dashboard/src/components/DestroyDialog.tsx:54`).

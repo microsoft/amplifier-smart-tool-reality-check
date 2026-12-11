@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.11.4 (2026-12-11)
+
+- New `checking-ux` skill, which the checking agent gets and `reality-check checking-ux-skill` prints: what to look at when software has a user interface, beyond whether its features work.
+- The checking agent checks a web page's layout at widths devices in use have, 360px and up for a phone, and does not report a problem that shows only below 360px.
+
 ## 0.11.3 (2026-12-11)
 
 - The checking agent waits for scrolling, animation, and loading that an action started to finish before it captures a state it judges, so a page caught mid-transition is no longer reported as wrong.

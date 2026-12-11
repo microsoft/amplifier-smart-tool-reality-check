@@ -1,14 +1,8 @@
 diff --git a/dashboard/src/App.tsx b/dashboard/src/App.tsx
-index 8350244..ff1a9d0 100644
+index 3514a2f..f738cc1 100644
 --- a/dashboard/src/App.tsx
 +++ b/dashboard/src/App.tsx
-@@ -1,4 +1,4 @@
--import { useCallback, useEffect, useState } from "react";
-+import { useCallback, useEffect, useRef, useState } from "react";
- 
- import { Toolbar, type Filter } from "@/components/Toolbar";
- import { UniversePanel } from "@/components/UniversePanel";
-@@ -26,8 +26,11 @@ function matches(universe: Universe, search: string, filter: Filter): boolean {
+@@ -28,8 +28,11 @@ function matches(universe: Universe, search: string, filter: Filter): boolean {
  }
  
  function App() {
@@ -22,8 +16,8 @@ index 8350244..ff1a9d0 100644
    const [error, setError] = useState<string | null>(null);
    const [updatedAt, setUpdatedAt] = useState<number | null>(null);
    const [refreshing, setRefreshing] = useState(false);
-@@ -43,9 +46,14 @@ function App() {
-   const [now, setNow] = useState(() => Date.now());
+@@ -47,9 +50,14 @@ function App() {
+   const hasList = useRef(false);
  
    const refresh = useCallback(async () => {
 +    const id = (sent.current += 1);
@@ -37,15 +31,15 @@ index 8350244..ff1a9d0 100644
        setUniverses(listed.universes);
        setUnreadable(listed.unreadable);
        setUpdatedAt(Date.now());
-@@ -53,6 +61,7 @@ function App() {
-     } catch (cause) {
-       setError(describe(cause));
+@@ -62,6 +70,7 @@ function App() {
+           : `Could not load the universes. ${STILL_RUNNING} Error: ${describe(cause)}`,
+       );
      } finally {
 +      setAnswered(id);
        setRefreshing(false);
      }
    }, []);
-@@ -114,6 +123,9 @@ function App() {
+@@ -124,6 +133,9 @@ function App() {
      document.querySelector<HTMLElement>(focus)?.focus();
    }
  

@@ -252,3 +252,8 @@ def using_browser_skill() -> str:
 def gathering_evidence_skill() -> str:
     """The skill for what evidence to gather for each kind of software, and where to put it."""
     return skill_module.skill("gathering-evidence-skill")
+
+
+def checking_ux_skill() -> str:
+    """The skill for checking how software with a user interface looks and behaves to a person."""
+    return skill_module.skill("checking-ux-skill")

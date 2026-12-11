@@ -102,7 +102,14 @@ from reality_check.schemas import (
 
 HERE = Path(__file__).parent
 # The skills under the package's `skills/` directory that every check's agent gets.
-CHECKING_SKILLS = ("reaching-software", "using-software", "using-computer-use", "using-browser", "gathering-evidence")
+CHECKING_SKILLS = (
+    "reaching-software",
+    "using-software",
+    "using-computer-use",
+    "using-browser",
+    "gathering-evidence",
+    "checking-ux",
+)
 DTU_SKILL = "digital-twin-universe"
 DTU_COMMAND = "digital-twin-universe"
 # Skills made at run time, outside the project the agent works in.

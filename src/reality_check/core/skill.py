@@ -107,6 +107,12 @@ CAPABILITIES = (
         model_backed=False,
         skill="skills/gathering-evidence/SKILL.md",
     ),
+    Capability(
+        "checking-ux-skill",
+        "Print the skill for checking how software with a user interface looks and behaves to a person.",
+        model_backed=False,
+        skill="skills/checking-ux/SKILL.md",
+    ),
 )
 
 # Paths relative to the skill directory. Both ship inside the package, so both resolve after installation.
