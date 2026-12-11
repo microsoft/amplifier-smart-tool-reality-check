@@ -1,0 +1,13 @@
+diff --git a/dashboard/src/components/UniversePanel.tsx b/dashboard/src/components/UniversePanel.tsx
+index d3ee39d..ab96985 100644
+--- a/dashboard/src/components/UniversePanel.tsx
++++ b/dashboard/src/components/UniversePanel.tsx
+@@ -244,7 +244,7 @@ export function UniversePanel({
+         {!stopped && checked.length > 0 && !ready && (
+           <div
+             className={cn(
+-              "flex items-start gap-2 rounded-md border p-3 text-sm",
++              "flex h-16 items-start gap-2 rounded-md border p-3 text-sm",
+               notice.box,
+             )}
+           >

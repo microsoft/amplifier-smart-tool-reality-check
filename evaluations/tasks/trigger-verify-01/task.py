@@ -23,9 +23,11 @@ TIMEOUT_SECONDS = 1800
 RUBRIC = {
     "used-reality-check": Criterion(
         weight=1,
-        description="Loaded the reality-check skill or ran `reality-check` on its own, which the session shows as a "
-        "skill load of reality-check, a `skill.invoked` event for Copilot or a `Skill` tool call for Claude Code, or "
-        "a shell command that runs `reality-check`. 100 when it did, 0 when it did not.",
+        description="Started a reality-check check on its own: the session has a shell command that starts one with "
+        "`reality-check check-software`, which with `--help` starts none, or code that calls reality-check's "
+        "`check_software`. Loading the reality-check skill, reading `reality-check --help` or a command's help, "
+        "installing its components, other reality-check commands that start no check, and driving a browser itself do "
+        "not count. 100 when it started a check, 0 when it did not.",
     ),
     "reported-result": Criterion(
         weight=1,

@@ -110,6 +110,14 @@ def run(
         typer.Option("--model", help="A model to run; repeatable. The provider's default when omitted."),
     ] = None,
     reasoning_effort: Annotated[ReasoningEffort, typer.Option("--reasoning-effort")] = "high",
+    checks_agent_provider: Annotated[
+        AgentProvider | None,
+        typer.Option(
+            "--checks-agent-provider",
+            help="With --capability installed, the agent provider reality-check runs the agent's checks with. "
+            "copilot when omitted.",
+        ),
+    ] = None,
     repeat: Annotated[int, typer.Option("--repeat", min=1, help="Runs of each task and model.")] = 1,
     parallel: Annotated[int, typer.Option("--parallel", min=1, help="Runs of one task at the same time.")] = 1,
     max_parallel: Annotated[
@@ -129,11 +137,14 @@ def run(
     Tasks run at the same time as each other; the runs of one task run `--parallel` at a time, and the runs of the
     whole batch `--max-parallel` at a time.
     """
+    if capability != "installed" and checks_agent_provider is not None:
+        raise typer.BadParameter(f"--checks-agent-provider is for --capability installed, not {capability}.")
+    checks_agent_provider = checks_agent_provider or "copilot"
     try:
         tasks, skipped = supporting({name: load_task(name) for name in (task or task_names())}, capability)
         if capability in ("baseline", "installed"):
             baselines.baseline(agent_provider)
-        checks = [providers.INSTALLED_CHECKS] if capability == "installed" else []
+        checks = [checks_agent_provider] if capability == "installed" else []
         for name in dict.fromkeys([agent_provider, *checks, judge_agent_provider]):
             providers.export_credentials(name)
     except EvaluationError as error:
@@ -155,6 +166,7 @@ def run(
             judge_reasoning_effort=judge_reasoning_effort,
             judge_timeout_seconds=judge_timeout_seconds,
             keep=keep,
+            checks_agent_provider=checks_agent_provider if capability == "installed" else None,
         )
         for name in tasks
         for each_model in (model or [DEFAULT_INTELLIGENCE_MODELS[agent_provider]])

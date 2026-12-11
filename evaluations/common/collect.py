@@ -5,7 +5,7 @@ import shlex
 import shutil
 import tempfile
 
-from common import capability, collect_in_environment, providers, usage
+from common import baselines, capability, collect_in_environment, providers, usage
 from common.capability import CapabilityResult
 from common.context import RunContext
 from common.environment import HOME, WORK, Environment
@@ -37,6 +37,9 @@ def standard(env: Environment, context: RunContext, result: CapabilityResult, ba
     In an installed run, also sums the usage of the checks the agent ran with reality-check, apart from its own.
     """
     provider = providers.provider(context.spec.agent_provider)
+    sessions = provider.sessions
+    if context.spec.capability in ("baseline", "installed"):
+        sessions = baselines.baseline(context.spec.agent_provider).sessions
     env.run_checked("work", f"sudo mkdir -p {WORK} && sudo chown user {WORK}")
     env.push(IN_ENVIRONMENT, f"{WORK}/collect.py")
     config = {
@@ -45,7 +48,7 @@ def standard(env: Environment, context: RunContext, result: CapabilityResult, ba
         "check_directory": result.record_directory,
         "agent_checks": result.agent_checks,
         "session_id": result.outcome.get("session_id"),
-        "sessions": home(provider.sessions),
+        "sessions": home(sessions),
         "logs": [home(path) for path in provider.logs],
     }
     env.push_json(config, f"{WORK}/collect.json")

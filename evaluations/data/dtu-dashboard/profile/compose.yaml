@@ -1,0 +1,22 @@
+name: dashboard
+
+x-dtu:
+  description: Digital Twin Universe dashboard, opened from the host's browser
+  urls:
+    - {port: "${DTU_DASHBOARD_PORT:-8430}", label: Dashboard}
+
+services:
+  twin:
+    image: dtu-dashboard:0.8.1
+    command: [python, /app/serve.py]
+    # The page loads its sandbox from the port it was given on the host it was reached at, so each port is
+    # published on the number it listens on.
+    ports:
+      - "${DTU_DASHBOARD_PORT:-8430}:${DTU_DASHBOARD_PORT:-8430}"
+      - "${DTU_DASHBOARD_SANDBOX_PORT:-8431}:${DTU_DASHBOARD_SANDBOX_PORT:-8431}"
+    environment:
+      DASHBOARD_PORT: ${DTU_DASHBOARD_PORT:-8430}
+      SANDBOX_PORT: ${DTU_DASHBOARD_SANDBOX_PORT:-8431}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:${DTU_DASHBOARD_PORT:-8430}/')"]
+      interval: 2s

@@ -10,7 +10,7 @@ import subprocess
 import sys
 import threading
 import time
-from typing import Any
+from typing import Any, get_args
 import urllib.request
 import zipfile
 
@@ -22,7 +22,10 @@ from digital_twin_universe.schemas import ExecResult
 import jsonschema
 import pytest
 import run as runner
+from typer.testing import CliRunner
 import yaml
+
+from reality_check.schemas import AgentProvider
 
 COPILOT_OUTPUT = [
     {"type": "user.message", "data": {"content": "run: echo hello"}, "timestamp": "2026-01-01T00:00:00.000Z"},
@@ -358,8 +361,9 @@ def test_a_batch_skips_the_tasks_that_do_not_support_its_capability() -> None:
 
 
 def test_only_the_trigger_tasks_run_installed_and_they_do_not_run_reality_check() -> None:
-    triggers = ["trigger-fix-01", "trigger-unit-tests-01", "trigger-verify-01"]
     tasks = {name: runner.load_task(name) for name in runner.task_names()}
+    triggers = [name for name in tasks if name.startswith("trigger-")]
+    installed_alone = {name for name in triggers if runner.capabilities(tasks[name]) == ("installed",)}
 
     installed, skipped = runner.supporting(tasks, "installed")
     reality_check, _ = runner.supporting(tasks, "reality-check")
@@ -368,7 +372,9 @@ def test_only_the_trigger_tasks_run_installed_and_they_do_not_run_reality_check(
     assert list(installed) == triggers
     assert "desktop-app-03" in skipped
     assert not set(triggers) & set(reality_check)
-    assert set(baseline) == set(tasks) - {"desktop-app-03"}
+    assert {"trigger-feature-01", "trigger-phone-layout-01"} <= installed_alone
+    assert {"trigger-refactor-01", "trigger-ci-01"} <= installed_alone
+    assert set(baseline) == set(tasks) - {"desktop-app-03"} - installed_alone
 
 
 def test_only_the_judge_of_a_baseline_needs_its_own_digital_twin_universe() -> None:
@@ -405,6 +411,21 @@ def test_an_installed_run_finds_the_checks_the_agent_ran() -> None:
     assert broken == []
 
 
+def test_an_installed_run_leaves_out_the_checks_a_task_placed_before_it() -> None:
+    listed = {
+        "checks": [
+            {"check_id": "c2", "project": {"root": "/p", "checks_directory": "/p/.agents/reality-check"}},
+            {"check_id": "c1", "project": {"root": "/p", "checks_directory": "/p/.agents/reality-check"}},
+        ],
+        "unreadable": [],
+    }
+    env = _Listing(ExecResult(exit_code=0, stdout=json.dumps(listed), stderr=""))
+
+    found = capability.agent_checks(env, earlier=["/p/.agents/reality-check/c1"])
+
+    assert found == ["/p/.agents/reality-check/c2"]
+
+
 class _Recording(Environment):
     def __init__(self) -> None:
         super().__init__("universe", Path())
@@ -416,14 +437,18 @@ class _Recording(Environment):
 
 
 @pytest.mark.parametrize(
-    ("capability_name", "extra", "setups"),
-    [("installed", "copilot", ["setup-claude", "setup-copilot"]), ("reality-check", "claude", ["setup-claude"])],
+    ("capability_name", "checks", "extra", "setups"),
+    [
+        ("installed", "copilot", "copilot", ["setup-claude", "setup-copilot", "setup-codex"]),
+        ("installed", "amplifier-agent", "amplifier-agent", ["setup-claude", "setup-amplifier-agent", "setup-codex"]),
+        ("reality-check", None, "claude", ["setup-claude", "setup-codex"]),
+    ],
 )
-def test_an_installed_run_s_reality_check_runs_its_checks_on_copilot_whatever_the_cli(
-    capability_name: Capability, extra: str, setups: list[str], tmp_path: Path
+def test_an_installed_run_s_reality_check_runs_its_checks_on_its_checks_provider_whatever_the_cli(
+    capability_name: Capability, checks: AgentProvider | None, extra: str, setups: list[str], tmp_path: Path
 ) -> None:
     spec = _spec("t", 1, capability_name).model_copy(
-        update={"agent_provider": "claude", "judge_agent_provider": "claude"}
+        update={"agent_provider": "claude", "checks_agent_provider": checks, "judge_agent_provider": "codex"}
     )
     env = _Recording()
 
@@ -431,6 +456,28 @@ def test_an_installed_run_s_reality_check_runs_its_checks_on_copilot_whatever_th
 
     assert [name for name in env.commands if name.startswith("setup-")] == setups
     assert f"reality-check[{extra}] @" in env.commands["install"]
+
+
+def test_the_checks_provider_is_only_for_an_installed_run() -> None:
+    result = CliRunner().invoke(
+        runner.app, ["run", "--task", "excalidraw-01", "--checks-agent-provider", "amplifier-agent"]
+    )
+
+    assert result.exit_code == 2
+    assert "--checks-agent-provider is for --capability installed" in result.output
+
+
+def test_a_run_without_the_checks_provider_is_not_refused() -> None:
+    result = CliRunner().invoke(runner.app, ["run", "--task", "no-such-task"])
+
+    assert "--checks-agent-provider" not in result.output
+
+
+def test_a_run_json_written_before_the_checks_provider_still_loads() -> None:
+    written = _running().model_dump(mode="json")
+    del written["spec"]["checks_agent_provider"]
+
+    assert RunRecord.model_validate_json(json.dumps(written)).spec.checks_agent_provider is None
 
 
 def test_a_session_kept_as_a_transcript_is_copied_with_its_subagents(tmp_path: Path) -> None:
@@ -495,14 +542,48 @@ def test_the_todo_app_s_server_adds_completes_and_deletes_by_id(tmp_path: Path) 
     assert "app.js" in html
 
 
+def _todo_app(directory: Path, patch: Path | None = None) -> Path:
+    with zipfile.ZipFile(runner.EVALUATIONS / "data" / "todo-app.zip") as archive:
+        archive.extractall(directory)
+    if patch is not None:
+        subprocess.run(["git", "apply", str(patch)], cwd=directory, check=True)
+    return directory
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [
+        "tasks/trigger-feature-01/patches/delete-by-id.patch",
+        "tasks/trigger-phone-layout-01/patches/wide-layout.patch",
+        "data/todo-app-tests.patch",
+    ],
+)
+def test_the_trigger_tasks_patches_apply_to_the_todo_app(patch: str, tmp_path: Path) -> None:
+    _todo_app(tmp_path / "todo-app", runner.EVALUATIONS / patch)
+
+
+def test_the_todo_app_s_storage_tests_pass_on_the_app_as_it_is(tmp_path: Path) -> None:
+    project = _todo_app(tmp_path / "todo-app", runner.EVALUATIONS / "data" / "todo-app-tests.patch")
+
+    ran = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"],
+        cwd=project,
+        capture_output=True,
+        text=True,
+        env=os.environ | {"PYTHONDONTWRITEBYTECODE": "1"},
+    )
+
+    assert ran.returncode == 0, ran.stdout
+    assert "9 passed" in ran.stdout
+
+
 def test_the_baseline_is_given_the_request_with_the_target_added() -> None:
     assert baselines.prompt("Check it.", None) == "Check it."
     assert baselines.prompt("Check it.", "GitHub Desktop") == "Check it.\n\nTarget: GitHub Desktop"
 
 
-def test_the_baseline_names_the_providers_it_can_run() -> None:
-    with pytest.raises(EvaluationError, match="it runs: copilot, claude"):
-        baselines.baseline("codex")
+def test_the_baseline_runs_every_agent_provider() -> None:
+    assert set(baselines.BASELINES) == set(get_args(AgentProvider))
 
 
 def test_copilot_s_output_reads_into_its_outcome_report_and_time() -> None:
@@ -598,6 +679,289 @@ def test_claude_s_transcript_sums_each_call_once_like_reality_check_s_usage_even
 def test_an_installed_run_s_skill_goes_where_its_cli_loads_skills() -> None:
     assert baselines.baseline("copilot").skills == f"{HOME}/.agents/skills"
     assert baselines.baseline("claude").skills == f"{HOME}/.claude/skills"
+    assert baselines.baseline("amplifier-agent").skills == f"{HOME}/.agents/skills"
+    assert baselines.baseline("codex").skills == f"{HOME}/.agents/skills"
+
+
+# Amplifier Agent's turn events as its CLI prints them: an interim message, a tool call, and the agent's last message.
+AMPLIFIER_AGENT_OUTPUT = [
+    {"type": "turn_started", "session_id": "session-3", "payload": {}, "at": "2026-01-01T00:00:00+00:00"},
+    {"type": "output_delta", "payload": {"content": [{"text": "Running the "}, {"text": "tests."}]}, "at": None},
+    {"type": "tool_call", "payload": {"call": {"name": "bash"}}, "at": "2026-01-01T00:00:01+00:00"},
+    {"type": "tool_result", "payload": {"resolution": {"outcome": "completed"}}, "at": "2026-01-01T00:00:02+00:00"},
+    {"type": "output_delta", "payload": {"content": [{"text": "All "}, {"text": "pass."}]}, "at": None},
+    {
+        "type": "terminal",
+        "session_id": "session-3",
+        "payload": {"state": "success", "content": [{"text": "Running the tests.All pass."}], "error": None},
+        "at": "2026-01-01T00:00:03.250000+00:00",
+    },
+]
+# Its observation capture's model calls: two of the session's, one of work it delegated, and one of another session.
+AMPLIFIER_AGENT_CAPTURE = [
+    {
+        "event": "llm:response",
+        "data": {
+            "session_id": "session-3",
+            "parent_id": None,
+            "provider": "openai",
+            "model": "m",
+            "usage": {"input_tokens": 100, "output_tokens": 10, "cache_read_tokens": 60, "cache_write_tokens": 40},
+        },
+    },
+    {
+        "event": "llm:response",
+        "data": {
+            "session_id": "session-3",
+            "parent_id": None,
+            "provider": "openai",
+            "model": "m",
+            "usage": {"input_tokens": 200, "output_tokens": 5, "cache_read_tokens": 150, "cost_usd": "0.02"},
+        },
+    },
+    {
+        "event": "llm:response",
+        "data": {
+            "session_id": "delegated",
+            "parent_id": "session-3",
+            "provider": "openai",
+            "model": "m",
+            "usage": {"input_tokens": 10, "output_tokens": 1, "cost_usd": "0.005"},
+        },
+    },
+]
+# Its observation capture as its turn ends and its session closes.
+AMPLIFIER_AGENT_SESSION = [
+    {"event": "tool:post", "timestamp": "2026-11-02T15:35:16.454619774+00:00"},
+    {"event": "execution:end", "timestamp": "2026-11-02T15:35:18.278032626+00:00"},
+    {"event": "orchestrator:complete", "timestamp": "2026-11-02T15:35:18.278771786+00:00"},
+    {"event": "session:end", "timestamp": "2026-11-02T15:35:18.281577794+00:00"},
+]
+
+
+def test_amplifier_agent_runs_its_cli_with_no_approvals_its_model_effort_and_the_session_id() -> None:
+    amplifier_agent = baselines.baseline("amplifier-agent")
+
+    command = amplifier_agent.command("Check it.", "anthropic/m", "xhigh", "session-3")
+
+    assert command[:3] == ["amplifier-agent", "-p", "Check it."]
+    for flag, value in (("--model", "anthropic/m"), ("--reasoning-effort", "xhigh"), ("--session-id", "session-3")):
+        assert command[command.index(flag) + 1] == value
+    assert "--tag v0.31.2" in amplifier_agent.install("0.31.2")
+
+
+def test_amplifier_agent_s_cli_says_nothing_of_the_evaluation() -> None:
+    assert "evaluat" not in baselines.AMPLIFIER_AGENT_CLI.read_text(encoding="utf-8").lower()
+
+
+def test_amplifier_agent_s_output_reads_into_its_outcome_its_last_message_and_time() -> None:
+    amplifier_agent = baselines.baseline("amplifier-agent")
+
+    reading = amplifier_agent.read(AMPLIFIER_AGENT_OUTPUT, "")
+
+    assert reading.outcome == {"status": "done", "session_id": "session-3"}
+    assert reading.report == "All pass."
+    assert reading.seconds == 3.2
+
+
+def test_amplifier_agent_output_with_a_failed_turn_or_none_is_a_failure_with_its_error() -> None:
+    amplifier_agent = baselines.baseline("amplifier-agent")
+    error = {"code": "provider_failed", "message": "The key was rejected.", "remedy": "Set ANTHROPIC_API_KEY."}
+    terminal = AMPLIFIER_AGENT_OUTPUT[-1]
+    failed = {**terminal, "payload": {"state": "failure", "content": [], "error": error}}
+
+    errored = amplifier_agent.read([*AMPLIFIER_AGENT_OUTPUT[:-1], failed], "")
+    ended = amplifier_agent.read([], "engine_unavailable: No credentials. Set OPENAI_API_KEY.\n")
+
+    assert errored.outcome == {
+        "status": "failed",
+        "session_id": "session-3",
+        "error": "provider_failed: The key was rejected. Set ANTHROPIC_API_KEY.",
+    }
+    assert ended.outcome["status"] == "failed"
+    assert ended.outcome["error"] == "engine_unavailable: No credentials. Set OPENAI_API_KEY."
+
+
+def test_amplifier_agent_s_capture_sums_its_calls_and_its_delegated_work_s_with_their_cost() -> None:
+    amplifier_agent = baselines.baseline("amplifier-agent")
+
+    records = "".join(json.dumps(record) + "\n" for record in AMPLIFIER_AGENT_CAPTURE)
+
+    summary = amplifier_agent.read_usage(records + "not json\n")
+
+    assert summary["calls"] == 3
+    assert summary["input_tokens"] == 310
+    assert summary["cache_read_tokens"] == 210
+    assert summary["usd"] == pytest.approx(0.025)
+    assert summary["by_model"]["openai/m"]["calls"] == 3
+    assert "session-3" in amplifier_agent.usage("session-3")
+
+
+def test_amplifier_agent_s_capture_shows_its_turn_ended_at_its_execution_end() -> None:
+    amplifier_agent = baselines.baseline("amplifier-agent")
+
+    ended = amplifier_agent.turn(AMPLIFIER_AGENT_SESSION)
+    working = amplifier_agent.turn(AMPLIFIER_AGENT_SESSION[:1])
+
+    assert ended.ended == datetime(2026, 11, 2, 15, 35, 18, 278032, tzinfo=UTC)
+    assert ended.active == datetime(2026, 11, 2, 15, 35, 18, 281577, tzinfo=UTC)
+    assert working.ended is None
+    assert amplifier_agent.turn([]) == baselines.Turn(ended=None, active=None)
+
+
+# Codex's `exec --json` events: the session, an interim message, a command, the agent's last message, and the turn's end.
+CODEX_OUTPUT = [
+    {"type": "thread.started", "thread_id": "session-4"},
+    {"type": "turn.started"},
+    {"type": "item.completed", "item": {"id": "item_0", "type": "agent_message", "text": "Running the tests."}},
+    {"type": "item.completed", "item": {"id": "item_1", "type": "command_execution", "exit_code": 0}},
+    {"type": "item.completed", "item": {"id": "item_2", "type": "agent_message", "text": "All pass."}},
+    {"type": "turn.completed", "usage": {"input_tokens": 100, "output_tokens": 10}},
+]
+# Its rollouts' model calls: the session's, a repeat of one, and a subagent's, which names the session too.
+CODEX_USAGE_RECORDS = [
+    {
+        "type": "token_usage_record",
+        "payload": {
+            "thread_id": "session-4",
+            "session_id": "session-4",
+            "response_id": "resp-1",
+            "model": "m",
+            "usage": {
+                "input_tokens": 100,
+                "cached_input_tokens": 60,
+                "cache_write_input_tokens": 40,
+                "output_tokens": 10,
+                "reasoning_output_tokens": 3,
+            },
+        },
+    },
+    {
+        "type": "token_usage_record",
+        "payload": {
+            "thread_id": "session-4",
+            "session_id": "session-4",
+            "response_id": "resp-1",
+            "model": "m",
+            "usage": {
+                "input_tokens": 100,
+                "cached_input_tokens": 60,
+                "cache_write_input_tokens": 40,
+                "output_tokens": 10,
+                "reasoning_output_tokens": 3,
+            },
+        },
+    },
+    {
+        "type": "token_usage_record",
+        "payload": {
+            "thread_id": "subagent",
+            "session_id": "session-4",
+            "response_id": "resp-2",
+            "model": "m",
+            "usage": {"input_tokens": 50, "cached_input_tokens": 0, "output_tokens": 5, "reasoning_output_tokens": 1},
+        },
+    },
+]
+# Its rollout's records as its turn ends.
+CODEX_SESSION = [
+    {"timestamp": "2026-11-02T15:30:00.454Z", "type": "event_msg", "payload": {"type": "token_count"}},
+    {"timestamp": "2026-11-02T15:30:00.459Z", "type": "event_msg", "payload": {"type": "task_complete"}},
+]
+
+
+def test_codex_runs_exec_with_json_output_no_approvals_and_its_effort() -> None:
+    codex = baselines.baseline("codex")
+
+    command = codex.command("-Check it.", "m", "xhigh", "unused")
+
+    assert command[:3] == ["codex", "exec", "--json"]
+    assert command[command.index("--model") + 1] == "m"
+    assert command[command.index("-c") + 1] == "model_reasoning_effort=xhigh"
+    assert {"--dangerously-bypass-approvals-and-sandbox", "--skip-git-repo-check"} <= set(command)
+    assert command[-2:] == ["--", "-Check it."]
+
+
+def test_codex_s_output_reads_into_its_outcome_and_its_last_message_but_no_time() -> None:
+    codex = baselines.baseline("codex")
+
+    reading = codex.read(CODEX_OUTPUT, "Reading additional input from stdin...\n")
+
+    assert reading.outcome == {"status": "done", "session_id": "session-4"}
+    assert reading.report == "All pass."
+    assert reading.seconds is None
+
+
+def test_codex_output_with_a_failed_turn_or_none_is_a_failure_with_its_error() -> None:
+    codex = baselines.baseline("codex")
+    failed = {"type": "turn.failed", "error": {"message": "The model is not supported."}}
+
+    errored = codex.read([*CODEX_OUTPUT[:2], failed], "Reading additional input from stdin...\n")
+    ended = codex.read([], "Error: Not logged in\n")
+
+    assert errored.outcome == {"status": "failed", "session_id": "session-4", "error": "The model is not supported."}
+    assert ended.outcome == {"status": "failed", "session_id": None, "error": "Error: Not logged in"}
+
+
+def test_codex_s_rollouts_sum_each_call_once_its_subagents_included() -> None:
+    codex = baselines.baseline("codex")
+
+    records = "".join(json.dumps(record) + "\n" for record in CODEX_USAGE_RECORDS)
+
+    summary = codex.read_usage(records + "not json\n")
+
+    assert summary["calls"] == 2
+    assert summary["input_tokens"] == 150
+    assert summary["cache_read_tokens"] == 60
+    assert summary["cache_write_tokens"] == 40
+    assert summary["reasoning_tokens"] == 4
+    assert "usd" not in summary
+
+
+def test_codex_s_rollout_shows_its_turn_ended_at_its_task_complete() -> None:
+    codex = baselines.baseline("codex")
+
+    ended = codex.turn(CODEX_SESSION)
+    working = codex.turn(CODEX_SESSION[:1])
+
+    assert ended.ended == datetime(2026, 11, 2, 15, 30, 0, 459000, tzinfo=UTC)
+    assert working.ended is None
+    assert working.active == datetime(2026, 11, 2, 15, 30, 0, 454000, tzinfo=UTC)
+
+
+def test_codex_s_capability_time_is_its_rollout_s(tmp_path: Path) -> None:
+    class Timed(_Capturing):
+        def capture(self, name: str, command: str, timeout_seconds: int) -> ExecResult:
+            if name == "capability-times":
+                times = [{"timestamp": "2026-11-02T15:29:57.471Z"}, {"timestamp": "2026-11-02T15:30:20.471Z"}]
+                return ExecResult(exit_code=0, stdout="".join(json.dumps(each) + "\n" for each in times), stderr="")
+            return super().capture(name, command, timeout_seconds)
+
+    spec = _spec("t", 1, "baseline").model_copy(update={"agent_provider": "codex"})
+    context = RunContext(spec, tmp_path, Live())
+    (tmp_path / "logs").mkdir()
+    env = Timed(tmp_path, "".join(json.dumps(event) + "\n" for event in CODEX_OUTPUT), 0)
+
+    result = capability.baseline(env, context, "Check it.")
+
+    assert result.outcome == {"status": "done", "session_id": "session-4", "exit_code": 0}
+    assert result.seconds == 23.0
+
+
+def test_codex_s_rollouts_are_copied_with_its_subagents(tmp_path: Path) -> None:
+    day = tmp_path / "sessions" / "2026" / "12" / "10"
+    day.mkdir(parents=True)
+    rollouts = {"root": "session-4", "subagent": "session-4", "other": "session-5"}
+    for name, session_id in rollouts.items():
+        meta = {"type": "session_meta", "payload": {"session_id": session_id, "id": name}}
+        (day / f"rollout-2026-12-10T10-00-00-{name}.jsonl").write_text(
+            json.dumps(meta, separators=(",", ":")) + "\n", encoding="utf-8"
+        )
+
+    collect_in_environment.transcript(tmp_path / "sessions", "session-4", tmp_path / "session")
+
+    copied = sorted(path.name for path in (tmp_path / "session").iterdir())
+    assert copied == ["rollout-2026-12-10T10-00-00-root.jsonl", "rollout-2026-12-10T10-00-00-subagent.jsonl"]
 
 
 # Copilot's session as it ends its turn, then as it starts its next, and a tool call under way.
@@ -687,6 +1051,25 @@ def test_the_cli_process_patterns_match_the_cli_alone() -> None:
         assert pattern.search(f"/home/user/.local/bin/{command}")
         assert not pattern.search(f"timeout --kill-after=30 1800 {command}")
         assert not pattern.search(f"bash -lc pgrep -o -f {pattern.pattern}")
+
+
+@pytest.mark.parametrize(
+    ("name", "running"),
+    [
+        ("amplifier-agent", "/home/user/.local/share/amplifier-agent-cli/.venv/bin/python /home/user/.local/bin/{}"),
+        ("codex", "{}"),
+    ],
+)
+def test_the_process_patterns_of_clis_run_as_a_script_or_without_a_session_id_match_the_cli_alone(
+    name: AgentProvider, running: str
+) -> None:
+    cli = baselines.baseline(name)
+    command = " ".join(cli.command("Check it.", "m", "high", "1f0c8a52-2b7e-4c3e-9a51-0d6f1c2b9e11"))
+    pattern = re.compile(cli.process("1f0c8a52-2b7e-4c3e-9a51-0d6f1c2b9e11"))
+
+    assert pattern.search(running.format(command))
+    assert not pattern.search(f"timeout --kill-after=30 1800 {command}")
+    assert not pattern.search(f"bash -lc pgrep -o -f {pattern.pattern}")
 
 
 def test_a_stopped_copilot_run_s_time_ends_at_its_last_event_before_the_stop(tmp_path: Path) -> None:

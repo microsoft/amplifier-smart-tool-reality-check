@@ -54,6 +54,9 @@ work wherever the report is read.
 
 - It was captured while you did the step, not reconstructed afterwards. Start recording before
   the first action that can fail.
+- It shows the state the user sees once the page settles. After an action, let the scrolling,
+  animation, or loading it started finish before you capture a state you judge or act again, in
+  scripts too; a capture taken mid-transition is evidence of the transition only.
 - A failure's record shows the moment it happened: the request that returned 500, the console
   error, the screenshot of the wrong state. When a page fails to load, record its URL and the
   error; the browser's error page often screenshots blank.

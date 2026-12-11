@@ -4,6 +4,7 @@ The capability is `reality-check check-software`, or the baseline: the agent pro
 An installed run is the baseline with reality-check installed, which the CLI may use or not.
 """
 
+from collections.abc import Collection
 from datetime import datetime
 import json
 from pathlib import Path
@@ -157,6 +158,7 @@ def baseline(
         baselines.prompt(request, target), context.spec.model, context.spec.reasoning_effort, session_id
     )
     context.record.capability = context.spec.capability
+    earlier = known_checks(env, "earlier-checks") if context.spec.capability == "installed" else []
     # Saved before the CLI starts, so `run.py waiting` and `stop` find its session and process while it runs.
     context.record.outcome = {"session_id": session_id}
     context.save()
@@ -174,13 +176,18 @@ def baseline(
     if ran.exit_code == TIMED_OUT:
         outcome |= {"status": "timed-out", "error": f"the CLI ran past {timeout_seconds} seconds and was stopped"}
     seconds = reading.seconds
-    stop = idle.read_stop(context.directory, cli.worked(found))
+    timed = found
+    if cli.timed is not None:
+        timed = _parsed(env.capture("capability-times", cli.timed(session), timeout_seconds=300).stdout)
+        if (span := cli.worked(timed)) is not None:
+            seconds = round((span[1] - span[0]).total_seconds(), 1)
+    stop = idle.read_stop(context.directory, cli.worked(timed))
     if stop is not None:
         outcome["stopped"], seconds = stop
     if reading.report:
         (context.directory / "report.md").write_text(reading.report, encoding="utf-8")
     records = env.capture("capability-usage", cli.usage(session), timeout_seconds=300)
-    checks = agent_checks(env) if context.spec.capability == "installed" else []
+    checks = agent_checks(env, earlier) if context.spec.capability == "installed" else []
     result = CapabilityResult(
         events=found,
         outcome=outcome,
@@ -201,9 +208,14 @@ def baseline(
     return result
 
 
-def agent_checks(env: Environment) -> list[str]:
-    """The directories of every check reality-check knows of in the twin, which only the agent can have run."""
-    listed = env.run("agent-checks", "reality-check list-checks", timeout_seconds=120)
+def agent_checks(env: Environment, earlier: Collection[str] = ()) -> list[str]:
+    """The directories of the checks reality-check knows of in the twin, but for the `earlier` ones a task placed."""
+    return [check for check in known_checks(env, "agent-checks") if check not in earlier]
+
+
+def known_checks(env: Environment, name: str) -> list[str]:
+    """The directories of every check reality-check knows of in the twin, listed in `logs/<name>.log`."""
+    listed = env.run(name, "reality-check list-checks", timeout_seconds=120)
     # The agent may have removed or broken the install; the step's log keeps what the command said.
     if listed.exit_code != 0:
         return []
