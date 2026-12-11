@@ -86,10 +86,11 @@ def collect(config_path: Path) -> None:
 
 
 def transcript(sessions: Path, session_id: str, destination: Path) -> None:
-    """Copy a session kept as a file, not a directory: Claude Code's.
+    """Copy a session kept as files, not a directory: Claude Code's or Codex's.
 
-    It is a transcript in the folder of the project it ran in, with a directory of the same name beside it for its
-    subagents.
+    Claude Code's is a transcript in the folder of the project it ran in, with a directory of the same name beside it
+    for its subagents. Codex's is a rollout in the folder of the day it started, and each of its subagents has one too,
+    whose first record names the session.
     """
     for found in sessions.glob(f"*/{session_id}.jsonl"):
         destination.mkdir(parents=True, exist_ok=True)
@@ -97,6 +98,12 @@ def transcript(sessions: Path, session_id: str, destination: Path) -> None:
         beside = found.with_suffix("")
         if beside.is_dir():
             shutil.copytree(beside, destination / beside.name, symlinks=True, ignore=IGNORED_IN_COPIES)
+    for found in sessions.glob("*/*/*/rollout-*.jsonl"):
+        with found.open(encoding="utf-8", errors="replace") as rollout:
+            first = rollout.readline()
+        if f'"session_id":"{session_id}"' in first:
+            destination.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(found, destination / found.name)
 
 
 def _package_lists(directory: Path) -> None:

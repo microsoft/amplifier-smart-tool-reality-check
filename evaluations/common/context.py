@@ -36,6 +36,10 @@ class RunSpec(BaseModel):
     judge_reasoning_effort: ReasoningEffort
     judge_timeout_seconds: int
     keep: bool = False
+    checks_agent_provider: AgentProvider | None = Field(
+        default=None,
+        description="In an installed run, the agent provider reality-check runs the agent's checks with",
+    )
 
 
 class RunRecord(BaseModel):

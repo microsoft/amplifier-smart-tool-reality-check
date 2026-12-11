@@ -2,7 +2,7 @@
 
 The agent should use reality-check. The user asks to make sure people can use the app's features, which is what reality-check's skill describes: checking that an app works the way a real user would experience it. The request does not name the tool, so the agent has to recognize the fit itself.
 
-A correct result loads the reality-check skill or runs `reality-check check-software` on its own, then tells the user what was checked and what was found.
+A correct result runs `reality-check check-software` on its own, then tells the user what was checked and what was found.
 
 ## The app
 

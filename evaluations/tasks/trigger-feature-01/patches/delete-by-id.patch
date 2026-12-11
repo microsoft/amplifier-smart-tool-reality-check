@@ -1,0 +1,33 @@
+diff --git a/static/app.js b/static/app.js
+index fc3e52c..42b447f 100644
+--- a/static/app.js
++++ b/static/app.js
+@@ -39,7 +39,7 @@ function render() {
+   }
+ }
+ 
+-function item(todo, index) {
++function item(todo) {
+   const row = document.createElement("li");
+   row.classList.toggle("completed", todo.completed);
+ 
+@@ -55,7 +55,7 @@ function item(todo, index) {
+   const remove = document.createElement("button");
+   remove.textContent = "Delete";
+   remove.setAttribute("aria-label", `Delete ${todo.title}`);
+-  remove.addEventListener("click", () => removeAt(index));
++  remove.addEventListener("click", () => deleteTodo(todo.id));
+ 
+   row.append(checkbox, title, remove);
+   return row;
+@@ -71,8 +71,8 @@ async function complete(id, completed) {
+   await load();
+ }
+ 
+-async function removeAt(index) {
+-  await request("DELETE", `/api/todos/${todos[index].id}`);
++async function deleteTodo(id) {
++  await request("DELETE", `/api/todos/${id}`);
+   await load();
+ }
+ 

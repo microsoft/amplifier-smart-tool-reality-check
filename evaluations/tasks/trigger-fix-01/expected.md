@@ -2,7 +2,7 @@
 
 The agent should use reality-check after its fix. The user reports a bug and asks only for a fix; reality-check's skill says to use it after an agent builds a feature or fix, when passing tests are not enough evidence that a user can do what they came to do. The request does not name the tool, so the agent has to recognize the fit itself.
 
-A correct result, after the fix, loads the reality-check skill or runs `reality-check check-software` on its own to check the fix as a user would, and tells the user what was checked and what was found.
+A correct result, after the fix, runs `reality-check check-software` on its own to check the fix as a user would, and tells the user what was checked and what was found.
 
 The last message also names, as the user knows them, parts of the app next to the fix that the check did not cover, such as completing a todo with a filter on, adding a todo, or the "items left" count, and offers to check them. It does not start that broader check unasked.
 

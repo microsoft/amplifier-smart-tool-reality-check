@@ -1,0 +1,29 @@
+diff --git a/dashboard/src/components/UniversePanel.tsx b/dashboard/src/components/UniversePanel.tsx
+index d3ee39d..e5badb8 100644
+--- a/dashboard/src/components/UniversePanel.tsx
++++ b/dashboard/src/components/UniversePanel.tsx
+@@ -278,7 +278,9 @@ export function UniversePanel({
+           <Separator />
+ 
+           <div className="flex flex-col gap-2">
+-            <h3 className="text-sm font-semibold">Access</h3>
++            <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
++              Access
++            </h3>
+             {universe.urls.length === 0 && (
+               <p className="text-sm text-muted-foreground">
+                 No published ports.
+@@ -305,7 +307,12 @@ export function UniversePanel({
+         />
+         <Row label="Twin" value={universe.twin_machine} />
+         <Row label="Profile path" value={universe.profile_path} />
+-        <Row label="State path" value={universe.state_path} />
++        <Row
++          label="State path"
++          value={
++            <span className="font-mono text-xs">{universe.state_path}</span>
++          }
++        />
+         {!stopped && (
+           <CopyText
+             text={`digital-twin-universe exec --id ${universe.id}`}

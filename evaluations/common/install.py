@@ -26,7 +26,7 @@ def setup(env: Environment, context: RunContext, computer_use: bool = False) -> 
 
     For reality-check: the agent providers' prerequisites, reality-check, and with `computer_use`, its computer use.
     For the baseline: the agent provider's own CLI and nothing else; the judge's needs wait for `judge_prerequisites`.
-    For installed: what reality-check needs to run its checks with `providers.INSTALLED_CHECKS`, then the agent
+    For installed: what reality-check needs to run its checks with the run's checks agent provider, then the agent
     provider's own CLI, and reality-check's skill where that CLI finds a user's skills.
     """
     match context.spec.capability:
@@ -47,10 +47,11 @@ def setup(env: Environment, context: RunContext, computer_use: bool = False) -> 
 def provider_and_reality_check(env: Environment, context: RunContext) -> None:
     """Install what the run's agent providers need, then reality-check, and record the versions installed.
 
-    reality-check gets the extra of the agent provider it runs its checks with: the run's, or in an installed run,
-    `providers.INSTALLED_CHECKS`, whatever CLI the agent is.
+    reality-check gets the extra of the agent provider it runs its checks with: the run's, or in an installed run, its
+    checks agent provider, whatever CLI the agent is. That extra is the only one installed, so it is the one
+    reality-check picks. The judge runs with its own provider's extra, so it needs only that provider's prerequisites.
     """
-    checks = providers.INSTALLED_CHECKS if context.spec.capability == "installed" else context.spec.agent_provider
+    checks = context.spec.checks_agent_provider or context.spec.agent_provider
     for name in dict.fromkeys([context.spec.agent_provider, checks, context.spec.judge_agent_provider]):
         env.run_checked(f"setup-{name}", providers.provider(name).setup)
     extra = providers.provider(checks).extra

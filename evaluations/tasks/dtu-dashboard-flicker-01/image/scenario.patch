@@ -1,0 +1,57 @@
+diff --git a/dashboard/src/App.tsx b/dashboard/src/App.tsx
+index 8350244..ff1a9d0 100644
+--- a/dashboard/src/App.tsx
++++ b/dashboard/src/App.tsx
+@@ -1,4 +1,4 @@
+-import { useCallback, useEffect, useState } from "react";
++import { useCallback, useEffect, useRef, useState } from "react";
+ 
+ import { Toolbar, type Filter } from "@/components/Toolbar";
+ import { UniversePanel } from "@/components/UniversePanel";
+@@ -26,8 +26,11 @@ function matches(universe: Universe, search: string, filter: Filter): boolean {
+ }
+ 
+ function App() {
+-  const [universes, setUniverses] = useState<Universe[] | null>(null);
+-  const [unreadable, setUnreadable] = useState<UnreadableUniverse[]>([]);
++  const [loaded, setUniverses] = useState<Universe[] | null>(null);
++  const [loadedUnreadable, setUnreadable] = useState<UnreadableUniverse[]>([]);
++  const [request, setRequest] = useState(0);
++  const [answered, setAnswered] = useState(0);
++  const sent = useRef(0);
+   const [error, setError] = useState<string | null>(null);
+   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
+   const [refreshing, setRefreshing] = useState(false);
+@@ -43,9 +46,14 @@ function App() {
+   const [now, setNow] = useState(() => Date.now());
+ 
+   const refresh = useCallback(async () => {
++    const id = (sent.current += 1);
++    setRequest(id);
+     setRefreshing(true);
+     try {
+       const listed = await listUniverses();
++      if (id !== sent.current) {
++        return;
++      }
+       setUniverses(listed.universes);
+       setUnreadable(listed.unreadable);
+       setUpdatedAt(Date.now());
+@@ -53,6 +61,7 @@ function App() {
+     } catch (cause) {
+       setError(describe(cause));
+     } finally {
++      setAnswered(id);
+       setRefreshing(false);
+     }
+   }, []);
+@@ -114,6 +123,9 @@ function App() {
+     document.querySelector<HTMLElement>(focus)?.focus();
+   }
+ 
++  const settled = answered === request;
++  const universes = settled ? loaded : null;
++  const unreadable = settled ? loadedUnreadable : [];
+   const selected =
+     universes?.find((universe) => universe.id === selectedId) ?? null;
+   const visible = sortUniverses(

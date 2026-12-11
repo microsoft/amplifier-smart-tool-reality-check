@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.11.3 (2026-12-11)
+
+- The checking agent waits for scrolling, animation, and loading that an action started to finish before it captures a state it judges, so a page caught mid-transition is no longer reported as wrong.
+- Updated dependencies.
+
 ## 0.11.2 (2026-12-08)
 
 - Updated Amplifier Agent to 0.31.2.

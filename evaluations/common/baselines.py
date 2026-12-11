@@ -21,11 +21,17 @@ from typing import Any, NamedTuple
 
 from common import usage
 from common.context import EvaluationError
-from common.environment import HOME
+from common.environment import HOME, PROJECT
 
 from reality_check.schemas import AgentProvider, ReasoningEffort
 
 REPOSITORY = Path(__file__).resolve().parents[2]
+# Amplifier Agent ships no CLI, so the baseline installs this one, which runs it as its Python quickstart does, with
+# the Python of a project that installs Amplifier Agent. It enters the twin, so it says nothing of the evaluation.
+AMPLIFIER_AGENT_CLI = Path(__file__).with_name("amplifier_agent_in_environment.py")
+AMPLIFIER_AGENT_PROJECT = f"{HOME}/.local/share/amplifier-agent-cli"
+# Amplifier Agent keeps sessions under a folder named for the working directory, each "/" made "-".
+AMPLIFIER_AGENT_SESSIONS = f"~/.amplifier-agent/projects/{PROJECT.replace('/', '-')}/sessions"
 
 
 class Reading(NamedTuple):
@@ -61,11 +67,15 @@ class Baseline(NamedTuple):
     usage: Callable[[str], str]  # shell that prints, for a session id, the records its usage is read from
     read_usage: Callable[[str], dict[str, Any]]  # that output, summed as `usage.summarize` does
     skills: str  # directory in the twin the CLI loads a user's own skills from
+    sessions: str  # directory in the twin the CLI keeps its sessions in
     session: Callable[[str], str]  # shell that prints, for a session id, its session's latest records
     turn: Callable[[list[dict[str, Any]]], Turn]  # those records, read
     process: Callable[[str], str]  # `pgrep -f` pattern of the CLI's own process, for a session id
     # The times of its first printed event and its last before a stop, leaving out what the stop printed.
     worked: Callable[[list[dict[str, Any]]], tuple[datetime, datetime] | None]
+    # For a CLI whose printed events carry no times: shell that prints, for a session id, its session's timed records,
+    # which `worked` reads in their place, and which give the capability time.
+    timed: Callable[[str], str] | None = None
 
 
 def prompt(request: str, target: str | None) -> str:
@@ -98,13 +108,37 @@ def _claude_pin() -> Pin:
     return _sdk_pin("claude", "claude-agent-sdk", "claude_agent_sdk._cli_version", "__cli_version__")
 
 
-def _sdk_pin(extra: str, package: str, module: str, name: str) -> Pin:
-    """The CLI version `module.name` holds in the `package` that reality-check's `extra` resolves to.
+@functools.cache
+def _amplifier_agent_pin() -> Pin:
+    """The Amplifier Agent release that the amplifier-agent package reality-check's amplifier-agent extra resolves to is.
 
-    Resolved on the host the way `uv tool install` resolves it in the twin, so nothing of it enters the twin.
+    Amplifier Agent has no CLI; its Python binding names the release, and pins the engine of the same release.
+    """
+    return _sdk_pin("amplifier-agent", "amplifier-agent", "amplifier_agent", "__version__")
+
+
+@functools.cache
+def _codex_pin() -> Pin:
+    """The Codex CLI version that the openai-codex SDK reality-check's codex extra resolves to bundles.
+
+    The SDK depends on exactly one release of openai-codex-cli-bin, which carries that release's `codex` binary.
+    """
+    return _resolved_pin("codex", "openai-codex", "print(version('openai-codex'), version('openai-codex-cli-bin'))")
+
+
+def _sdk_pin(extra: str, package: str, module: str, name: str) -> Pin:
+    """The CLI version `module.name` holds in the `package` that reality-check's `extra` resolves to."""
+    return _resolved_pin(extra, package, f"from {module} import {name}; print(version({package!r}), {name})")
+
+
+def _resolved_pin(extra: str, package: str, script: str) -> Pin:
+    """The CLI version `script` prints after the version of the `package` that reality-check's `extra` resolves to.
+
+    `script` has `importlib.metadata.version` as `version`. Resolved on the host the way `uv tool install` resolves it
+    in the twin, so nothing of it enters the twin.
     """
     requirement = _extra_requirement(extra, package)
-    script = f"from importlib.metadata import version; from {module} import {name}; print(version({package!r}), {name})"
+    script = f"from importlib.metadata import version; {script}"
     with tempfile.TemporaryDirectory() as scratch:
         read = subprocess.run(
             [
@@ -385,6 +419,230 @@ def _claude_worked(found: list[dict[str, Any]]) -> tuple[datetime, datetime] | N
     return (times[0], times[-1]) if times else None
 
 
+def _amplifier_agent_install(version: str) -> str:
+    """A project that installs the release as Amplifier Agent's install docs tell a user, and the CLI that runs it."""
+    requirement = shlex.quote(_extra_requirement("amplifier-agent", "amplifier-agent"))
+    cli = f"{HOME}/.local/bin/amplifier-agent"
+    return (
+        f"mkdir -p {AMPLIFIER_AGENT_PROJECT} {HOME}/.local/bin && cd {AMPLIFIER_AGENT_PROJECT} "
+        f"&& uv init --python 3.14 && uv add {requirement} --tag v{shlex.quote(version)} "
+        f"&& {{ echo '#!{AMPLIFIER_AGENT_PROJECT}/.venv/bin/python'; cat <<'PYTHON'\n"
+        f"{AMPLIFIER_AGENT_CLI.read_text(encoding='utf-8')}PYTHON\n}} > {cli} && chmod +x {cli}"
+    )
+
+
+def _amplifier_agent_command(text: str, model: str, reasoning_effort: ReasoningEffort, session_id: str) -> list[str]:
+    return [
+        "amplifier-agent",
+        "-p",
+        text,
+        "--model",
+        model,
+        "--reasoning-effort",
+        reasoning_effort,
+        "--session-id",
+        session_id,
+    ]
+
+
+def _amplifier_agent_read(found: list[dict[str, Any]], stderr: str) -> Reading:
+    """Amplifier Agent's turn events: a `terminal` event ends the turn, and the text after its last tool call reports.
+
+    The turn's text arrives as `output_delta` events, which the terminal's content joins, interim messages included.
+    """
+    terminal = next((event for event in reversed(found) if event.get("type") == "terminal"), None)
+    times = [datetime.fromisoformat(event["at"]) for event in found if event.get("at")]
+    seconds = round((times[-1] - times[0]).total_seconds(), 1) if len(times) >= 2 else None
+    lines = [line for line in stderr.splitlines() if line.strip()]
+    last: list[str] = []
+    for event in found:
+        if event.get("type") in ("tool_call", "tool_result"):
+            last = []
+        elif event.get("type") == "output_delta":
+            last.extend(part.get("text", "") for part in (event.get("payload") or {}).get("content") or [])
+    report = "".join(last)
+    if terminal is None:
+        error = lines[-1] if lines else "the CLI ended without a terminal event"
+        return Reading(outcome={"status": "failed", "session_id": None, "error": error}, report=report, seconds=seconds)
+    result = terminal.get("payload") or {}
+    if result.get("state") == "success":
+        outcome = {"status": "done", "session_id": terminal.get("session_id")}
+    else:
+        failure = result.get("error")
+        if isinstance(failure, dict):
+            failure = f"{failure.get('code')}: {failure.get('message')} {failure.get('remedy')}"
+        error = failure or (lines[-1] if lines else f"the turn ended {result.get('state')}")
+        outcome = {"status": "failed", "session_id": terminal.get("session_id"), "error": error}
+    return Reading(outcome=outcome, report=report, seconds=seconds)
+
+
+def _amplifier_agent_usage(session_id: str) -> str:
+    # The session's observation capture, and those of the work it delegated, which name it as their parent.
+    captures = f"{AMPLIFIER_AGENT_SESSIONS}/*/context-intelligence/events.jsonl"
+    named = [shlex.quote(f'"{field}":"{session_id}"') for field in ("session_id", "parent_id")]
+    return f'grep -h \'"event":"llm:response"\' {captures} | grep -F -e {named[0]} -e {named[1]} || true'
+
+
+def _amplifier_agent_read_usage(records: str) -> dict[str, Any]:
+    """The capture's `llm:response` records, one per model call, as reality-check's `usage` events.
+
+    Each carries the call's cost as Amplifier Agent prices it. Its input tokens count cache reads, not cache writes.
+    """
+    calls: list[dict[str, Any]] = []
+    for line in records.splitlines():
+        try:
+            data = json.loads(line)["data"]
+        except (json.JSONDecodeError, KeyError, TypeError):
+            continue
+        if not isinstance(data, dict) or not isinstance(data.get("usage"), dict):
+            continue
+        called = data["usage"]
+        cost = called.get("cost_usd")
+        usage_data = {
+            "model": f"{data.get('provider')}/{data.get('model')}",
+            "input_tokens": called.get("input_tokens"),
+            "output_tokens": called.get("output_tokens"),
+            "cache_read_tokens": called.get("cache_read_tokens"),
+            "cache_write_tokens": called.get("cache_write_tokens"),
+            "cost": None if cost is None else {"USD": float(cost)},
+        }
+        calls.append({"kind": "usage", "data": usage_data})
+    return usage.summarize(calls)
+
+
+def _amplifier_agent_session(session_id: str) -> str:
+    capture = f"{AMPLIFIER_AGENT_SESSIONS}/{shlex.quote(session_id)}/context-intelligence/events.jsonl"
+    return f"tail -n 5 {capture}"
+
+
+def _amplifier_agent_turn(records: list[dict[str, Any]]) -> Turn:
+    """The session's observation capture: its turn has ended when nothing but the session closing follows `execution:end`.
+
+    The session closes with `orchestrator:complete` and `session:end`; the work it delegates is captured apart.
+    """
+    timed = [record for record in records if record.get("timestamp")]
+    if not timed:
+        return Turn(ended=None, active=None)
+    ends = [record for record in timed if record.get("event") == "execution:end"]
+    idle = timed[-1].get("event") in ("execution:end", "orchestrator:complete", "session:end")
+    return Turn(ended=_time(ends[-1]) if ends and idle else None, active=_time(timed[-1]))
+
+
+def _amplifier_agent_worked(found: list[dict[str, Any]]) -> tuple[datetime, datetime] | None:
+    """Its events; the CLI ends with its turn, so a stop cancels a turn in progress, whose end the agent worked to."""
+    times = [datetime.fromisoformat(event["at"]) for event in found if event.get("at")]
+    return (times[0], times[-1]) if times else None
+
+
+def _codex_command(text: str, model: str, reasoning_effort: ReasoningEffort, session_id: str) -> list[str]:
+    # Codex names its session itself. `-c` is how the CLI takes an effort; no approvals or sandbox, as for copilot, and
+    # in a project that is no Git repository too.
+    return [
+        "codex",
+        "exec",
+        "--json",
+        "--model",
+        model,
+        "-c",
+        f"model_reasoning_effort={reasoning_effort}",
+        "--dangerously-bypass-approvals-and-sandbox",
+        "--skip-git-repo-check",
+        "--",
+        text,
+    ]
+
+
+def _codex_read(found: list[dict[str, Any]], stderr: str) -> Reading:
+    """Codex's `exec --json` events: `turn.completed` ends a turn, and its last agent message reports.
+
+    `thread.started` names the session. The events carry no times, so the capability time is its session's.
+    """
+    started = next((event for event in found if event.get("type") == "thread.started"), None)
+    session_id = started.get("thread_id") if started else None
+    items = [event.get("item") or {} for event in found if event.get("type") == "item.completed"]
+    messages = [item["text"] for item in items if item.get("type") == "agent_message" and item.get("text")]
+    failures = [
+        (event.get("error") or {}).get("message") if event.get("type") == "turn.failed" else event.get("message")
+        for event in found
+        if event.get("type") in ("turn.failed", "error")
+    ]
+    lines = [line for line in stderr.splitlines() if line.strip()]
+    completed = any(event.get("type") == "turn.completed" for event in found)
+    if completed and not any(event.get("type") == "turn.failed" for event in found):
+        outcome = {"status": "done", "session_id": session_id}
+    else:
+        error = next((message for message in reversed([*lines[-1:], *failures]) if message), None)
+        outcome = {"status": "failed", "session_id": session_id, "error": error or "the CLI ended without a turn"}
+    return Reading(outcome=outcome, report=messages[-1] if messages else "", seconds=None)
+
+
+def _codex_usage(session_id: str) -> str:
+    # Every rollout of the session, its subagents' included, names it as the session of its records.
+    named = shlex.quote(f'"session_id":"{session_id}"')
+    return f'grep -h \'"type":"token_usage_record"\' ~/.codex/sessions/*/*/*/rollout-*.jsonl | grep -F {named} || true'
+
+
+def _codex_read_usage(records: str) -> dict[str, Any]:
+    """The session's `token_usage_record` records, one per model call, as reality-check's `usage` events.
+
+    Codex reports no cost. A call is counted once, by its response id.
+    """
+    calls: dict[str, dict[str, Any]] = {}
+    for line in records.splitlines():
+        try:
+            record = json.loads(line)["payload"]
+        except (json.JSONDecodeError, KeyError, TypeError):
+            continue
+        if not isinstance(record, dict) or not isinstance(record.get("usage"), dict):
+            continue
+        called = record["usage"]
+        data = {
+            "model": record.get("model"),
+            "input_tokens": called.get("input_tokens"),
+            "output_tokens": called.get("output_tokens"),
+            "cache_read_tokens": called.get("cached_input_tokens"),
+            "cache_write_tokens": called.get("cache_write_input_tokens"),
+            "reasoning_tokens": called.get("reasoning_output_tokens"),
+        }
+        calls[record.get("response_id") or line] = {"kind": "usage", "data": data}
+    return usage.summarize(list(calls.values()))
+
+
+def _codex_session(session_id: str) -> str:
+    # Codex names its session itself, so the run's own id never names it. Its newest rollout that `codex exec`
+    # started, which is no subagent's, is the run's.
+    rollouts = "~/.codex/sessions/*/*/*/rollout-*.jsonl"
+    return (
+        f"for rollout in $(ls -t {rollouts}); do "
+        'if head -n 1 "$rollout" | grep -q \'"source":"exec"\'; then tail -n 20 "$rollout"; break; fi; done'
+    )
+
+
+def _codex_turn(records: list[dict[str, Any]]) -> Turn:
+    """Codex's rollout: its turn has ended when its last record is the turn's end, completed or aborted."""
+    timed = [record for record in records if record.get("timestamp")]
+    if not timed:
+        return Turn(ended=None, active=None)
+    last = timed[-1]
+    ended = last.get("type") == "event_msg" and (last.get("payload") or {}).get("type") in (
+        "task_complete",
+        "turn_aborted",
+    )
+    return Turn(ended=_time(last) if ended else None, active=_time(last))
+
+
+def _codex_timed(session_id: str) -> str:
+    # Only each record's time, since a rollout holds every tool output in full.
+    rollout = f"~/.codex/sessions/*/*/*/rollout-*-{shlex.quote(session_id)}.jsonl"
+    return f'grep -h -o \'^{{"timestamp":"[^"]*"\' {rollout} | sed \'s/$/}}/\''
+
+
+def _codex_worked(found: list[dict[str, Any]]) -> tuple[datetime, datetime] | None:
+    """Its session's timed records; the CLI ends with its turn, so a stop aborts a turn in progress."""
+    times = [_time(record) for record in found if record.get("timestamp")]
+    return (times[0], times[-1]) if times else None
+
+
 BASELINES: dict[AgentProvider, Baseline] = {
     "copilot": Baseline(
         pin=_copilot_pin,
@@ -396,6 +654,7 @@ BASELINES: dict[AgentProvider, Baseline] = {
         usage=_copilot_usage,
         read_usage=_copilot_read_usage,
         skills=f"{HOME}/.agents/skills",
+        sessions="~/.copilot/session-state",
         session=_copilot_session,
         turn=_copilot_turn,
         process=lambda session_id: f"^([^ ]*/)?copilot -p .* --session-id {session_id}$",
@@ -411,9 +670,47 @@ BASELINES: dict[AgentProvider, Baseline] = {
         usage=_claude_usage,
         read_usage=_claude_read_usage,
         skills=f"{HOME}/.claude/skills",
+        sessions="~/.claude/projects",
         session=_claude_session,
         turn=_claude_turn,
         process=lambda session_id: f"^([^ ]*/)?claude -p .* --session-id {session_id}$",
         worked=_claude_worked,
+    ),
+    "amplifier-agent": Baseline(
+        pin=_amplifier_agent_pin,
+        install=_amplifier_agent_install,
+        version="amplifier-agent --version",
+        command=_amplifier_agent_command,
+        read=_amplifier_agent_read,
+        usage=_amplifier_agent_usage,
+        read_usage=_amplifier_agent_read_usage,
+        skills=f"{HOME}/.agents/skills",
+        sessions=AMPLIFIER_AGENT_SESSIONS,
+        session=_amplifier_agent_session,
+        turn=_amplifier_agent_turn,
+        process=lambda session_id: f"^[^ ]*/python[^ ]* [^ ]*/amplifier-agent -p .* --session-id {session_id}$",
+        worked=_amplifier_agent_worked,
+    ),
+    "codex": Baseline(
+        pin=_codex_pin,
+        # The standalone install Codex's README gives a user, with the version pinned, then the API key login its help
+        # gives, since `codex exec` does not read OPENAI_API_KEY.
+        install=lambda version: (
+            f"curl -fsSL https://chatgpt.com/codex/install.sh | sh -s -- --release {shlex.quote(version)} "
+            f"&& printenv OPENAI_API_KEY | {HOME}/.local/bin/codex login --with-api-key"
+        ),
+        version="codex --version",
+        command=_codex_command,
+        read=_codex_read,
+        usage=_codex_usage,
+        read_usage=_codex_read_usage,
+        skills=f"{HOME}/.agents/skills",
+        sessions="~/.codex/sessions",
+        session=_codex_session,
+        turn=_codex_turn,
+        # Its own session id is unknown while it runs, and it is the only `codex exec` in the twin.
+        process=lambda session_id: "^([^ ]*/)?codex exec --json ",
+        worked=_codex_worked,
+        timed=_codex_timed,
     ),
 }
