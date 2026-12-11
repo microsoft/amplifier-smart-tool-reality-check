@@ -264,6 +264,7 @@ def using_software_skill() -> str       # seeing and using software as a user: a
 def using_computer_use_skill() -> str   # driving a desktop app's real UI through cua-driver: screenshots, the accessibility tree, input
 def using_browser_skill() -> str        # driving a web app's real UI in a headless browser through agent-browser: pages, input, screenshots
 def gathering_evidence_skill() -> str   # what evidence to gather for each kind of software, and where to put it
+def checking_ux_skill() -> str          # how software with a user interface looks and behaves to a person: states, like elements, change over time, text in its box
 ```
 
 Each skill is a directory under `skills/` in the package, in the [Agent Skills](https://agentskills.io/specification) format, and a row in `CAPABILITIES`. It is returned in the same wrapper as `skill()`, so the reader knows where its files are.

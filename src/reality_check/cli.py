@@ -377,6 +377,12 @@ def gathering_evidence_skill() -> None:
     typer.echo(lib.gathering_evidence_skill())
 
 
+@app.command()
+def checking_ux_skill() -> None:
+    """Print the skill for checking how software with a user interface looks and behaves. Deterministic."""
+    typer.echo(lib.checking_ux_skill())
+
+
 def _read_image(path: Path) -> Image:
     """The image file at `path` as the library takes it, by name and content."""
     try:

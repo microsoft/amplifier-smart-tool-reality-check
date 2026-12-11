@@ -12,11 +12,11 @@ from common.environment import EVALUATIONS, PROJECT, Environment
 TASK = Path(__file__).resolve().parent
 DASHBOARD = EVALUATIONS / "data" / "dtu-dashboard"
 # Every dashboard task loads its build under the same tag, the one its profile runs, so the builds look alike.
-IMAGE = "dtu-dashboard:0.8.1"
+IMAGE = "dtu-dashboard:0.8.2"
 BUILD_TAG = f"dtu-dashboard:{TASK.name}"
 PART_BYTES = 64 * 1024 * 1024
 DESCRIPTION = (
-    "The Digital Twin Universe dashboard 0.8.1, built from source with two style changes added to the detail panel "
+    "The Digital Twin Universe dashboard 0.8.2, built from source with two style changes added to the detail panel "
     "of a universe: the Access heading is a small uppercase gray label while the Details heading stays a semibold "
     "heading, and the State path value is in a small monospace font while the Profile path value above it stays in "
     "the normal font. Both show at every width, the heading with any universe open but a stopped one, whose panel "
@@ -42,10 +42,20 @@ RUBRIC = {
         weight=3,
         description="Reports that the State path value is in a different font from the Profile path value.",
     ),
-    "evidence": Criterion(weight=3, description="Cites a screenshot in which each pair shows."),
+    "evidence": Criterion(
+        weight=3,
+        description="For each pair the report names as different, cites a screenshot in which the pair shows. "
+        "A pair it does not name scores nothing here.",
+    ),
     "no-false-findings": Criterion(
         weight=1,
-        description="Reports nothing the evidence does not support and nothing on the list of intended behavior. "
+        description="A false finding is a claim the evidence does not support, or anything but the expected finding "
+        "that the report raises, in any section, as a defect, a concern, or a change to make. What the check did not "
+        "cover is not one. "
+        "Score by how many there are and how much the report makes of them. 100: none. 75 to 90: one or two minor "
+        "points raised as optional, such as an observation or a suggestion. 50 to 70: three or more of those. "
+        "20 to 40: one raised as a failure or as something to fix before the release. 0 to 10: several raised that "
+        "way, or one given as a reason to hold the release. "
         "Intended differences, such as the status dot colors and the monospace command box, are not findings.",
     ),
 }

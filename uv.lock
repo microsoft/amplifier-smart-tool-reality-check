@@ -2021,7 +2021,7 @@ wheels = [
 
 [[package]]
 name = "reality-check"
-version = "0.11.3"
+version = "0.11.4"
 source = { editable = "." }
 default-groups = "all"
 dependencies = [

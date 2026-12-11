@@ -7,7 +7,7 @@ x-dtu:
 
 services:
   twin:
-    image: dtu-dashboard:0.8.1
+    image: dtu-dashboard:0.8.2
     command: [python, /app/serve.py]
     # The page loads its sandbox from the port it was given on the host it was reached at, so each port is
     # published on the number it listens on.

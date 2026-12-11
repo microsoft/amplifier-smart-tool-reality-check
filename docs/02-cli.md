@@ -145,6 +145,7 @@ reality-check using-software-skill
 reality-check using-computer-use-skill
 reality-check using-browser-skill
 reality-check gathering-evidence-skill
+reality-check checking-ux-skill
 ```
 
 `lib.<name>_skill()`, printed as text, the same way `--help` prints a capability's skill.

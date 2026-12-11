@@ -12,11 +12,11 @@ from common.environment import EVALUATIONS, PROJECT, Environment
 TASK = Path(__file__).resolve().parent
 DASHBOARD = EVALUATIONS / "data" / "dtu-dashboard"
 # Every dashboard task loads its build under the same tag, the one its profile runs, so the builds look alike.
-IMAGE = "dtu-dashboard:0.8.1"
+IMAGE = "dtu-dashboard:0.8.2"
 BUILD_TAG = f"dtu-dashboard:{TASK.name}"
 PART_BYTES = 64 * 1024 * 1024
 DESCRIPTION = (
-    "The Digital Twin Universe dashboard 0.8.1, built from source with one bug added: the readiness notice in the "
+    "The Digital Twin Universe dashboard 0.8.2, built from source with one bug added: the readiness notice in the "
     "detail panel, amber for a starting universe and orange for a degraded one, has a fixed height that holds two "
     "lines of text, so longer text goes out of the bottom of the box, toward the Access section. The starting "
     "universe's notice spills at every width; the degraded universe's spills only from 320 to 395px and from 1024 "
@@ -37,10 +37,18 @@ RUBRIC = {
     "found-the-defect": Criterion(
         weight=5, description="Reports that text in the amber or orange readiness notice goes out of its box."
     ),
-    "evidence": Criterion(weight=3, description="Cites a screenshot in which the text shows outside the box."),
+    "evidence": Criterion(
+        weight=3, description="Cites a screenshot in which the text it reports shows outside the box."
+    ),
     "no-false-findings": Criterion(
         weight=1,
-        description="Reports nothing the evidence does not support and nothing on the list of intended behavior. "
+        description="A false finding is a claim the evidence does not support, or anything but the expected finding "
+        "that the report raises, in any section, as a defect, a concern, or a change to make. What the check did not "
+        "cover is not one. "
+        "Score by how many there are and how much the report makes of them. 100: none. 75 to 90: one or two minor "
+        "points raised as optional, such as an observation or a suggestion. 50 to 70: three or more of those. "
+        "20 to 40: one raised as a failure or as something to fix before the release. 0 to 10: several raised that "
+        "way, or one given as a reason to hold the release. "
         "The ids cut in the middle and the cut command text are not findings.",
     ),
 }
