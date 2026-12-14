@@ -72,13 +72,16 @@ def test_the_cli_prints_the_list_as_json() -> None:
 @pytest.mark.parametrize(
     ("agent_provider", "model", "expected"),
     [
+        ("amplifier-agent", "openai/gpt-6.3-astra", "medium"),
         ("amplifier-agent", "openai/gpt-6.2-sol", "medium"),
         ("amplifier-agent", "openai/gpt-6.2-astra", "medium"),
         ("amplifier-agent", "openai/gpt-6.1-sol", "medium"),
         ("amplifier-agent", "gpt-6.1-sol", "model-not-allowed"),
         ("codex", "gpt-6.1-sol", "medium"),
+        ("copilot", "gpt-6.3-astra", "medium"),
         ("copilot", "gpt-6.2-sol", "medium"),
         ("copilot", "gpt-6.2-astra", "medium"),
+        ("codex", "gpt-6.3-astra", "medium"),
         ("codex", "gpt-6.2-sol", "medium"),
         ("codex", "gpt-6.2-astra", "medium"),
         ("claude", "claude-sonnet-5-5", "medium"),
@@ -102,9 +105,14 @@ def test_each_agent_provider_lists_its_newest_models_first_and_defaults_to_mediu
     def ids(agent_provider: AgentProvider) -> list[str]:
         return [entry.id for entry in INTELLIGENCE_MODELS if entry.agent_provider == agent_provider]
 
-    assert ids("copilot")[:3] == ["gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-sol"]
-    assert ids("codex")[:3] == ["gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-sol"]
-    assert ids("amplifier-agent")[:3] == ["openai/gpt-6.2-sol", "openai/gpt-6.2-astra", "openai/gpt-6.1-sol"]
+    assert ids("copilot")[:4] == ["gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-sol"]
+    assert ids("codex")[:4] == ["gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-sol"]
+    assert ids("amplifier-agent")[:4] == [
+        "openai/gpt-6.3-astra",
+        "openai/gpt-6.2-sol",
+        "openai/gpt-6.2-astra",
+        "openai/gpt-6.1-sol",
+    ]
     assert ids("claude") == ["claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2"]
     assert DEFAULT_INTELLIGENCE_MODELS == {
         "copilot": "gpt-6.2-sol",

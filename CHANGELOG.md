@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.11.5 (2026-12-14)
+
+- `gpt-6.3-astra` is now supported on the `copilot` and `codex` agent providers, and `openai/gpt-6.3-astra` on `amplifier-agent`.
+- Updated the Codex SDK to 0.177.4.
+- Updated Amplifier Agent to 0.31.3.
+
 ## 0.11.4 (2026-12-11)
 
 - New `checking-ux` skill, which the checking agent gets and `reality-check checking-ux-skill` prints: what to look at when software has a user interface, beyond whether its features work.

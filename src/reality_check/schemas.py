@@ -96,6 +96,9 @@ class IntelligenceModel(BaseModel):
 # The models Reality Check supports and recommends, not a mirror of what an agent provider offers.
 INTELLIGENCE_MODELS: tuple[IntelligenceModel, ...] = (
     IntelligenceModel(
+        agent_provider="copilot", id="gpt-6.3-astra", label="GPT-6.3 Astra", reasoning_efforts=ALL_EFFORTS, vision=True
+    ),
+    IntelligenceModel(
         agent_provider="copilot", id="gpt-6.2-sol", label="GPT-6.2 Sol", reasoning_efforts=ALL_EFFORTS, vision=True
     ),
     IntelligenceModel(
@@ -139,6 +142,13 @@ INTELLIGENCE_MODELS: tuple[IntelligenceModel, ...] = (
     ),
     IntelligenceModel(
         agent_provider="amplifier-agent",
+        id="openai/gpt-6.3-astra",
+        label="GPT-6.3 Astra",
+        reasoning_efforts=ALL_EFFORTS,
+        vision=True,
+    ),
+    IntelligenceModel(
+        agent_provider="amplifier-agent",
         id="openai/gpt-6.2-sol",
         label="GPT-6.2 Sol",
         reasoning_efforts=ALL_EFFORTS,
@@ -178,6 +188,9 @@ INTELLIGENCE_MODELS: tuple[IntelligenceModel, ...] = (
         label="Claude Opus 5.5",
         reasoning_efforts=ALL_EFFORTS,
         vision=True,
+    ),
+    IntelligenceModel(
+        agent_provider="codex", id="gpt-6.3-astra", label="GPT-6.3 Astra", reasoning_efforts=ALL_EFFORTS, vision=True
     ),
     IntelligenceModel(
         agent_provider="codex", id="gpt-6.2-sol", label="GPT-6.2 Sol", reasoning_efforts=ALL_EFFORTS, vision=True
