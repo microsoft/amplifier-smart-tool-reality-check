@@ -10,6 +10,10 @@ resolution-markers = [
 exclude-newer = "0001-01-01T00:00:00Z" # This has no effect and is included for backwards compatibility when using relative exclude-newer values.
 exclude-newer-span = "P7D"
 
+[options.exclude-newer-package]
+openai-codex = false
+openai-codex-cli-bin = false
+
 [[package]]
 name = "aiohappyeyeballs"
 version = "2.7.1"
@@ -115,16 +119,16 @@ wheels = [
 
 [[package]]
 name = "amplifier-agent"
-version = "0.31.2"
-source = { git = "https://github.com/microsoft/amplifier-agent?subdirectory=packages%2Fpython#6f361d42c7d7f47266e13dc079c39ad74e5e2395" }
+version = "0.31.3"
+source = { git = "https://github.com/microsoft/amplifier-agent?subdirectory=packages%2Fpython#e9c6852bad6f7c3454154004ad7a15b90006e232" }
 dependencies = [
     { name = "amplifier-agent-engine" },
 ]
 
 [[package]]
 name = "amplifier-agent-engine"
-version = "0.31.2"
-source = { git = "https://github.com/microsoft/amplifier-agent?subdirectory=packages%2Fengine#6f361d42c7d7f47266e13dc079c39ad74e5e2395" }
+version = "0.31.3"
+source = { git = "https://github.com/microsoft/amplifier-agent?subdirectory=packages%2Fengine#e9c6852bad6f7c3454154004ad7a15b90006e232" }
 dependencies = [
     { name = "amplifier-core" },
     { name = "amplifier-foundation" },
@@ -190,7 +194,7 @@ wheels = [
 [[package]]
 name = "amplifier-foundation"
 version = "1.0.0"
-source = { git = "https://github.com/microsoft/amplifier-foundation?rev=main#471378ae5c49fe67e2d7422456e656e9acd5f954" }
+source = { git = "https://github.com/microsoft/amplifier-foundation?rev=main#1ce10e8f3c5cce6962aeabb49c8957a99c5d1153" }
 dependencies = [
     { name = "amplifier-core" },
     { name = "filelock" },
@@ -233,12 +237,12 @@ dependencies = [
 [[package]]
 name = "amplifier-module-loop-streaming"
 version = "1.0.0"
-source = { git = "https://github.com/microsoft/amplifier-module-loop-streaming#5022b3c8f1fe767309c7c165dc252ea5473a8938" }
+source = { git = "https://github.com/microsoft/amplifier-module-loop-streaming#30a9b1bdf2a9e930624600f2e9fd5d33994ed01e" }
 
 [[package]]
 name = "amplifier-module-provider-anthropic"
 version = "1.0.0"
-source = { git = "https://github.com/microsoft/amplifier-module-provider-anthropic#da3497908b220548550e8006696c3b64506b2977" }
+source = { git = "https://github.com/microsoft/amplifier-module-provider-anthropic#9a165b8a0743daf2896f9190b7faadb75cae919e" }
 dependencies = [
     { name = "anthropic" },
 ]
@@ -246,7 +250,7 @@ dependencies = [
 [[package]]
 name = "amplifier-module-provider-azure-openai"
 version = "1.0.0"
-source = { git = "https://github.com/microsoft/amplifier-module-provider-azure-openai#f4b612efc66eb6b7f29672c31ac6ba447cc52f6e" }
+source = { git = "https://github.com/microsoft/amplifier-module-provider-azure-openai#f645a11dbe436b525dc260f14c9e7a6cbc524dc0" }
 dependencies = [
     { name = "azure-identity" },
     { name = "openai" },
@@ -255,7 +259,7 @@ dependencies = [
 [[package]]
 name = "amplifier-module-provider-chat-completions"
 version = "1.0.0"
-source = { git = "https://github.com/microsoft/amplifier-module-provider-chat-completions#850d6b420c8527be1443d215daf5a75ce14a9d58" }
+source = { git = "https://github.com/microsoft/amplifier-module-provider-chat-completions#bdb9f42b86aea6133dee96093eae81f9886fc41f" }
 dependencies = [
     { name = "openai" },
 ]
@@ -263,7 +267,7 @@ dependencies = [
 [[package]]
 name = "amplifier-module-provider-gemini"
 version = "1.0.0"
-source = { git = "https://github.com/microsoft/amplifier-module-provider-gemini#7e4ff59595d05f89bf7d909cf870c794b86bf344" }
+source = { git = "https://github.com/microsoft/amplifier-module-provider-gemini#f4e5d48337f1cead61ed3210252dd8f521418a8f" }
 dependencies = [
     { name = "google-genai" },
     { name = "httpx" },
@@ -282,7 +286,7 @@ dependencies = [
 [[package]]
 name = "amplifier-module-provider-openai"
 version = "1.0.0"
-source = { git = "https://github.com/microsoft/amplifier-module-provider-openai#59ac059279788569160b6ef0972e54cd385c0b4a" }
+source = { git = "https://github.com/microsoft/amplifier-module-provider-openai#77221a633b0e04e30aeed5d194afc2f7887f4f42" }
 dependencies = [
     { name = "httpx" },
     { name = "openai" },
@@ -292,7 +296,7 @@ dependencies = [
 [[package]]
 name = "amplifier-module-provider-openai-chatgpt"
 version = "0.1.0"
-source = { git = "https://github.com/microsoft/amplifier-module-provider-openai-chatgpt#fdd6c1c8c186b2e9d655e327ec5f7d0e67ec0b2b" }
+source = { git = "https://github.com/microsoft/amplifier-module-provider-openai-chatgpt#a37b1595de1270b786b560b97aa4108391469597" }
 dependencies = [
     { name = "amplifier-core" },
     { name = "filelock" },
@@ -326,7 +330,7 @@ dependencies = [
 [[package]]
 name = "amplifier-module-tool-delegate"
 version = "0.1.0"
-source = { git = "https://github.com/microsoft/amplifier-foundation?subdirectory=modules%2Ftool-delegate#471378ae5c49fe67e2d7422456e656e9acd5f954" }
+source = { git = "https://github.com/microsoft/amplifier-foundation?subdirectory=modules%2Ftool-delegate#1ce10e8f3c5cce6962aeabb49c8957a99c5d1153" }
 dependencies = [
     { name = "amplifier-core" },
 ]
@@ -339,8 +343,9 @@ source = { git = "https://github.com/microsoft/amplifier-module-tool-filesystem#
 [[package]]
 name = "amplifier-module-tool-mcp"
 version = "0.3.1"
-source = { git = "https://github.com/microsoft/amplifier-module-tool-mcp#abfbec2560676f400c622c1ff88a1ab062a69c21" }
+source = { git = "https://github.com/microsoft/amplifier-module-tool-mcp#e7da386fb2d632793e4f92614a40647f53aeb880" }
 dependencies = [
+    { name = "jsonschema" },
     { name = "mcp" },
     { name = "pydantic" },
 ]
@@ -353,7 +358,7 @@ source = { git = "https://github.com/microsoft/amplifier-module-tool-search#ccd1
 [[package]]
 name = "amplifier-module-tool-skills"
 version = "1.0.0"
-source = { git = "https://github.com/microsoft/amplifier-bundle-skills?subdirectory=modules%2Ftool-skills#5f05f98c60b5a1b3d17b7f6038014ab4df858c77" }
+source = { git = "https://github.com/microsoft/amplifier-bundle-skills?subdirectory=modules%2Ftool-skills#0349ddb2b3bcd8b9dd570625f68661acc1c93b97" }
 dependencies = [
     { name = "pyyaml" },
 ]
@@ -1522,31 +1527,31 @@ wheels = [
 
 [[package]]
 name = "openai-codex"
-version = "0.174.0"
+version = "0.177.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "openai-codex-cli-bin" },
     { name = "packaging" },
     { name = "pydantic" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/58/59/469d1e300731234f230e6f85cd04d18d386f53dd48ee59ab61c263572da8/openai_codex-0.174.0.tar.gz", hash = "sha256:3252b213dc0fcf47c06f61ee85017b97a6cc1c75d3d498d80f3d002ce46e2853", size = 99528, upload-time = "2026-12-04T02:17:05.784Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c5/61/d1aee5ddeeba35aeaacc1348c8f5ddf1f35f3b63380b3f7873e0bc70ca5d/openai_codex-0.177.4.tar.gz", hash = "sha256:e61d96c26e8a23bc5b2f94d0f4ebc490d6213791c72558c091e00caeb7b4bbc2", size = 101109, upload-time = "2026-12-12T22:11:53.52Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/32/f4/6e3467c0f13ba2118c9e183b1c6a64189eda750d25e3dccd2763086193fd/openai_codex-0.174.0-py3-none-any.whl", hash = "sha256:4d4d2df28ea2c618c23923ff9b85b9793db6f0c1384e380afcf4caa9d2b10421", size = 106068, upload-time = "2026-12-04T02:17:04.27Z" },
+    { url = "https://files.pythonhosted.org/packages/3e/a9/e69144ae2c4f030fea01b5e7e647dc4113ddef3fae1fe36d92c87b93f684/openai_codex-0.177.4-py3-none-any.whl", hash = "sha256:b5c20a5a71e783e1548c32e391f284179b227aea5c42c2fb1491dd5bce46abb8", size = 107625, upload-time = "2026-12-12T22:11:52.245Z" },
 ]
 
 [[package]]
 name = "openai-codex-cli-bin"
-version = "0.174.0"
+version = "0.177.4"
 source = { registry = "https://pypi.org/simple" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/7a/a3/c8a9db3484315f8668bcdb85956031c39ec34bb574b4236f3441284f5b0a/openai_codex_cli_bin-0.174.0-py3-none-macosx_10_9_x86_64.whl", hash = "sha256:260fa11d1d1477c51523e33ca562c39ba410e0f495d844399801a9e97e0cc04f", size = 172078381, upload-time = "2026-12-04T02:15:38.384Z" },
-    { url = "https://files.pythonhosted.org/packages/c2/97/d43cc4dbcd0f1c6ef67fbd9aef63f6a83e7ed2f4b6be2371a96f8b7200e0/openai_codex_cli_bin-0.174.0-py3-none-macosx_11_0_arm64.whl", hash = "sha256:a205625a14fa52572d52a4c8e47d072cb3c7391c75c47b0c9b9105ddf060ef11", size = 158773826, upload-time = "2026-12-04T02:15:44.029Z" },
-    { url = "https://files.pythonhosted.org/packages/05/ff/d69086f94485e8a702c918be688344b554b01a7d73c600968644f5034983/openai_codex_cli_bin-0.174.0-py3-none-manylinux_2_17_aarch64.whl", hash = "sha256:2cc001777c68e74d9b22021d9b5aca35fed562be4f412426e54e4b719f0e8b22", size = 172851577, upload-time = "2026-12-04T02:15:50.092Z" },
-    { url = "https://files.pythonhosted.org/packages/eb/bd/8b9e4c1b4240c130fdd4b7dc533d6d656a5d8599f8e2b8c7a2d5d2c4e835/openai_codex_cli_bin-0.174.0-py3-none-manylinux_2_17_x86_64.whl", hash = "sha256:682c0474ac333a290e80f51036cfdc1a2153078f91bca0969bdf47a7859fd396", size = 170943994, upload-time = "2026-12-04T02:15:56.161Z" },
-    { url = "https://files.pythonhosted.org/packages/e0/9a/bf0cacd3792a25226bfae6d3a5a57318fdc9b054aee07fde09799ccb52e1/openai_codex_cli_bin-0.174.0-py3-none-musllinux_1_1_aarch64.whl", hash = "sha256:d79dd6ec18774c75b3bb1cfbe4ca08f063fb081f37129de6dc7e2f3f79101868", size = 189679791, upload-time = "2026-12-04T02:16:01.454Z" },
-    { url = "https://files.pythonhosted.org/packages/c1/b5/19f11f746225ae9eb384acab8b9e38b27868d8168db1efed0b6c83072b9b/openai_codex_cli_bin-0.174.0-py3-none-musllinux_1_1_x86_64.whl", hash = "sha256:c28a9490021f5c7a7966b82318f3ee6ce31e6108b3c419574c59fef4a837f974", size = 187890942, upload-time = "2026-12-04T02:16:07.311Z" },
-    { url = "https://files.pythonhosted.org/packages/8c/f9/bd8d4c588dc79f4e20559211e7d1ab6ac3cc8fe23c9d4284d5b518f7247e/openai_codex_cli_bin-0.174.0-py3-none-win_amd64.whl", hash = "sha256:1cf1019b2a2e40a7a307faa3a240dbc58b29d976b439228c8aca1305e94c2f26", size = 189398526, upload-time = "2026-12-04T02:16:13.127Z" },
-    { url = "https://files.pythonhosted.org/packages/9b/ba/d3101f8d594210f0a404a830951ab55c497d3fa5788bcaf6a98ea9e5e585/openai_codex_cli_bin-0.174.0-py3-none-win_arm64.whl", hash = "sha256:e38ba404d1c6175b019c428d3f20614bc2b9db02ba827a002e3e7b59061f06b2", size = 174942204, upload-time = "2026-12-04T02:16:19.072Z" },
+    { url = "https://files.pythonhosted.org/packages/ad/5a/f628c4f67214b8d9df9f2ccbd9e9c6d19011c3467f977922b0d478cc7e59/openai_codex_cli_bin-0.177.4-py3-none-macosx_10_9_x86_64.whl", hash = "sha256:d9abad128e687f3b20cc301376e69d6913ddbf7a21c94d2ede65f1a97030d463", size = 175853688, upload-time = "2026-12-12T22:09:41.643Z" },
+    { url = "https://files.pythonhosted.org/packages/0d/1a/e4aafa16d027a118c9d1de22e643860d0d5e36b8e4513cc9dcd844e81d3f/openai_codex_cli_bin-0.177.4-py3-none-macosx_11_0_arm64.whl", hash = "sha256:6a7bfa8a5826bf4c419666ec1c95d5bcabd4c343e7d0d6c0fe2d200c2197f25c", size = 162507903, upload-time = "2026-12-12T22:09:56.432Z" },
+    { url = "https://files.pythonhosted.org/packages/b7/2a/ff821610c9985cf02148ec6e8aa1c924b395fc6dccbf0d096a67899355f9/openai_codex_cli_bin-0.177.4-py3-none-manylinux_2_17_aarch64.whl", hash = "sha256:b3226797012423347558f66cfd9617a0c8ce2d744e952ec9442fe8bdcfe1ab8e", size = 176678473, upload-time = "2026-12-12T22:10:08.359Z" },
+    { url = "https://files.pythonhosted.org/packages/ae/3f/6a83fd3ad6e929c52f987fe5ce3fc107ce49654b88a2b4a18d6d74f65891/openai_codex_cli_bin-0.177.4-py3-none-manylinux_2_17_x86_64.whl", hash = "sha256:efd87fb6267cf517af19791869134179820c24f8577551175031fd8f7dee2865", size = 174698921, upload-time = "2026-12-12T22:10:18.55Z" },
+    { url = "https://files.pythonhosted.org/packages/8a/e3/2c26cd2d14cd3fdf8b2f5f6976c6aa39989002942cfc8e6e99290d6ffc90/openai_codex_cli_bin-0.177.4-py3-none-musllinux_1_1_aarch64.whl", hash = "sha256:75e9953832949bc6900cb5249d189d0718102151c4d80135f0d35c10ae7b4cfe", size = 193811119, upload-time = "2026-12-12T22:10:31.306Z" },
+    { url = "https://files.pythonhosted.org/packages/37/6a/e11c478774b1be6ee47626445240b746e960cfed562884a9af4bb858691e/openai_codex_cli_bin-0.177.4-py3-none-musllinux_1_1_x86_64.whl", hash = "sha256:5804c1c24118508f18650926ae469ad8ea238619ff51acf7141a061773e36cf6", size = 191923810, upload-time = "2026-12-12T22:10:45.916Z" },
+    { url = "https://files.pythonhosted.org/packages/06/49/9b2e179ad9df3067acc43ae6409bd1389b46974030fb1eff3bf3f153ac13/openai_codex_cli_bin-0.177.4-py3-none-win_amd64.whl", hash = "sha256:ab94301d40cc394033b31be3cc6e611e5caab38ea10c2f57206955723ff97cd6", size = 193497962, upload-time = "2026-12-12T22:10:58.067Z" },
+    { url = "https://files.pythonhosted.org/packages/8c/87/b508feda5f81c22581237a716712019a048ad73568d15675e361c8188f31/openai_codex_cli_bin-0.177.4-py3-none-win_arm64.whl", hash = "sha256:ee77458c53761102f416a4e3e0ddf4e5cc85866f940cbab66b4c87d577e4d35d", size = 178736650, upload-time = "2026-12-12T22:11:09.011Z" },
 ]
 
 [[package]]
@@ -2021,7 +2026,7 @@ wheels = [
 
 [[package]]
 name = "reality-check"
-version = "0.11.4"
+version = "0.11.5"
 source = { editable = "." }
 default-groups = "all"
 dependencies = [
@@ -2079,7 +2084,7 @@ requires-dist = [
     { name = "jsonschema", specifier = ">=4.26.0,<5.0.0" },
     { name = "mcp", specifier = ">=2.3.0,<3.0.0" },
     { name = "microsoft-copilot-sdk", marker = "extra == 'copilot'", specifier = ">=2.0.3,<3.0.0" },
-    { name = "openai-codex", marker = "extra == 'codex'", specifier = ">=0.163.0,<1.0.0" },
+    { name = "openai-codex", marker = "extra == 'codex'", specifier = ">=0.177.3,<1.0.0" },
     { name = "platformdirs", specifier = ">=4.13.6,<5.0.0" },
     { name = "psutil", specifier = ">=7.2.2,<8.0.0" },
     { name = "pydantic", specifier = ">=2.14,<3.0" },
