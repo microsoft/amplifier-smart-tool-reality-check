@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.11.6 (2026-12-18)
+
+- Updated dependencies.
+
 ## 0.11.5 (2026-12-14)
 
 - `gpt-6.3-astra` is now supported on the `copilot` and `codex` agent providers, and `openai/gpt-6.3-astra` on `amplifier-agent`.
