@@ -92,7 +92,8 @@ Not for unit tests, load testing, or security testing.
 ## Prerequisites
 
 Deterministic capabilities need only `uv`. Model-backed capabilities run through an agent
-provider, the first installed and signed in of `copilot`, `amplifier-agent`, `codex`, and
+provider. New checks use the defaults in `~/.agents/reality-check/config.toml` when configured.
+Otherwise they use the first installed and signed in of `copilot`, `amplifier-agent`, `codex`, and
 `claude`. Each is an extra of the package of the same name, and `[all]` brings every one; signing
 in alone does not install it:
 

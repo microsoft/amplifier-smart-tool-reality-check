@@ -1,6 +1,11 @@
 """The models a check's agent runs on, and the reasoning efforts each takes."""
 
-from reality_check.intelligence.interface import installed
+from pathlib import Path
+import tomllib
+
+from pydantic import BaseModel, ConfigDict, ValidationError
+
+from reality_check.intelligence.interface import installed, resolve_agent_provider
 from reality_check.schemas import (
     AGENT_PROVIDERS,
     ALL_EFFORTS,
@@ -15,17 +20,69 @@ from reality_check.schemas import (
     ReasoningEffort,
 )
 
+CONFIG = Path.home() / ".agents" / "reality-check" / "config.toml"
+
+
+class _Defaults(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    agent_provider: AgentProvider
+    model_provider: str | None = None
+    model: str | None = None
+    reasoning_effort: ReasoningEffort | None = None
+
+
+def configured_choice() -> IntelligenceChoice | None:
+    """Read only the user's file. A checkout must never select where a request is sent."""
+    path = CONFIG
+    try:
+        with path.open("rb") as stream:
+            config = tomllib.load(stream)
+        if "intelligence" not in config:
+            return None
+        defaults = _Defaults.model_validate(config["intelligence"])
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as error:
+        detail = str(error)
+        if isinstance(error, ValidationError):
+            detail = "; ".join(f"{item['loc']}: {item['msg']}" for item in error.errors())
+        raise RealityCheckError(
+            code="invalid-config", message=f"Cannot read {path}: {detail}", remedy="Correct the [intelligence] table."
+        ) from error
+
+    provider = defaults.agent_provider
+    model = defaults.model if defaults.model is not None else DEFAULT_INTELLIGENCE_MODELS[provider]
+    if defaults.model_provider is not None:
+        if provider != "amplifier-agent" or not defaults.model:
+            raise RealityCheckError(
+                code="invalid-config",
+                message=f"Invalid model_provider in {path}.",
+                remedy="Use model_provider with amplifier-agent and a model name, or omit it.",
+            )
+        model = f"{defaults.model_provider}/{model}"
+    try:
+        effort = require_allowed(provider, model, defaults.reasoning_effort, [])
+    except RealityCheckError as error:
+        raise RealityCheckError(code=error.code, message=f"{path}: {error.message}", remedy=error.remedy) from error
+    return IntelligenceChoice(agent_provider=provider, model=model, reasoning_effort=effort)
+
 
 def list_intelligence_models() -> IntelligenceModels:
     """The models of the installed agent providers, each with its reasoning efforts, and what runs when given none."""
     # The one `check_software` picks when given no agent provider and it is signed in; nothing here asks for a sign-in.
-    provider = next((candidate for candidate in AGENT_PROVIDERS if installed(candidate)), AGENT_PROVIDERS[0])
-    model = DEFAULT_INTELLIGENCE_MODELS[provider]
+    choice = configured_choice()
+    if choice is None:
+        provider = next((candidate for candidate in AGENT_PROVIDERS if installed(candidate)), AGENT_PROVIDERS[0])
+        model = DEFAULT_INTELLIGENCE_MODELS[provider]
+        choice = IntelligenceChoice(
+            agent_provider=provider, model=model, reasoning_effort=default_effort(provider, model)
+        )
+    else:
+        resolve_agent_provider(choice.agent_provider)
     return IntelligenceModels(
         models=[candidate for candidate in INTELLIGENCE_MODELS if installed(candidate.agent_provider)],
-        default=IntelligenceChoice(
-            agent_provider=provider, model=model, reasoning_effort=default_effort(provider, model)
-        ),
+        default=choice,
     )
 
 

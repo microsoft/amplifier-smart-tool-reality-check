@@ -3,8 +3,15 @@ from pathlib import Path
 import pytest
 
 from reality_check.capabilities.browser.target import Unavailable as BrowserUnavailable
-from reality_check.capabilities.check_software import check, registry
+from reality_check.capabilities.check_software import check, intelligence_models, registry
 from reality_check.capabilities.computer_use.target import Unavailable
+
+
+@pytest.fixture(autouse=True)
+def user_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    path = tmp_path / "config.toml"
+    monkeypatch.setattr(intelligence_models, "CONFIG", path)
+    return path
 
 
 def computer_use_off(check_id: str, cache_directory: Path) -> Unavailable:

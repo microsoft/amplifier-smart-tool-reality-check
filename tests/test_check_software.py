@@ -910,6 +910,56 @@ async def test_without_an_agent_provider_named_the_first_installed_that_is_signe
     assert len(made[used][0].runs) == 1
 
 
+async def test_global_choice_matches_the_check_and_explicit_options_win(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, user_config: Path
+) -> None:
+    installed_signed_in(monkeypatch, {"copilot": True, "amplifier-agent": True})
+    user_config.write_text(
+        '[intelligence]\nagent_provider = "amplifier-agent"\nmodel_provider = "github-copilot"\n'
+        'model = "gemini-4-neon"\nreasoning_effort = "high"\n'
+    )
+    choice = lib.list_intelligence_models().default
+    assert (choice.agent_provider, choice.model, choice.reasoning_effort) == (
+        "amplifier-agent",
+        "github-copilot/gemini-4-neon",
+        "high",
+    )
+    run = await lib.check_software(REQUEST, checks_directory=tmp_path)
+    await run.result()
+    record = record_of(run)
+    assert (record.agent_provider, record.model, record.reasoning_effort) == (
+        choice.agent_provider,
+        choice.model,
+        choice.reasoning_effort,
+    )
+    other = await lib.check_software(REQUEST, checks_directory=tmp_path, agent_provider="copilot")
+    await other.result()
+    assert record_of(other).model == DEFAULT_INTELLIGENCE_MODELS["copilot"]
+    assert record_of(other).reasoning_effort == "medium"
+    named = await lib.check_software(
+        REQUEST, checks_directory=tmp_path, model="openai/gpt-6.2-sol", reasoning_effort="low"
+    )
+    await named.result()
+    assert (record_of(named).model, record_of(named).reasoning_effort) == ("openai/gpt-6.2-sol", "low")
+
+    user_config.write_text('[intelligence]\nagent_provider = "copilot"\n')
+    resumed = await lib.check_software(REQUEST, checks_directory=tmp_path, resume=run.check_id)
+    await resumed.result()
+    assert record_of(resumed).model == choice.model
+    assert record_of(resumed).reasoning_effort == "high"
+
+
+async def test_configured_agent_does_not_fall_back_when_signed_out(
+    monkeypatch: pytest.MonkeyPatch, user_config: Path, tmp_path: Path
+) -> None:
+    made = installed_signed_in(monkeypatch, {"copilot": True, "codex": False})
+    user_config.write_text('[intelligence]\nagent_provider = "codex"\n')
+    with pytest.raises(RealityCheckError) as failure:
+        await lib.check_software(REQUEST, checks_directory=tmp_path)
+    assert failure.value.code == "codex-not-signed-in"
+    assert made["copilot"] == []
+
+
 async def test_a_named_agent_provider_that_is_not_signed_in_raises_its_own_error(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

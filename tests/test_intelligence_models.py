@@ -1,6 +1,7 @@
 """The models a check runs on, listed and checked with no agent provider signed in."""
 
 import json
+from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
@@ -21,6 +22,25 @@ from reality_check.schemas import (
 SHOT = Image(name="shot.png", data=b"png")
 
 runner = CliRunner()
+
+
+@pytest.mark.parametrize(
+    "setting",
+    [
+        'agent_provider = "unknown"',
+        'agent_provider = "codex"\nmodel_provider = "openai"',
+        'agent_provider = "codex"\nmodel = "unknown"',
+        'agent_provider = "codex"\nmodel = "auto"',
+        'agent_provider = "copilot"\nmodel = "auto"\nreasoning_effort = "high"',
+        'agent_provider = "codex"\nmodle = "typo"',
+        "agent_provider = [",
+    ],
+)
+def test_invalid_defaults_name_the_config_file(user_config: Path, setting: str) -> None:
+    user_config.write_text(f"[intelligence]\n{setting}\n")
+    with pytest.raises(RealityCheckError) as failure:
+        lib.list_intelligence_models()
+    assert str(user_config) in failure.value.message
 
 
 def test_the_list_is_the_allowlist_with_its_efforts_and_the_default() -> None:

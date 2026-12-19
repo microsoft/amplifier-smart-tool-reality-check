@@ -177,6 +177,13 @@ INTELLIGENCE_MODELS: tuple[IntelligenceModel, ...] = (
     ),
     IntelligenceModel(
         agent_provider="amplifier-agent",
+        id="github-copilot/gemini-4-neon",
+        label="Gemini 4 Neon (GitHub Copilot)",
+        reasoning_efforts=["low", "medium", "high"],
+        vision=True,
+    ),
+    IntelligenceModel(
+        agent_provider="amplifier-agent",
         id="anthropic/claude-sonnet-5-5",
         label="Claude Sonnet 5.5",
         reasoning_efforts=ALL_EFFORTS,
