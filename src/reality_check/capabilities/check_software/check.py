@@ -50,7 +50,7 @@ from reality_check.capabilities.check_software.constants import (
     UV_MISSING,
     WRAP_UP,
 )
-from reality_check.capabilities.check_software.intelligence_models import require_allowed
+from reality_check.capabilities.check_software.intelligence_models import configured_choice, require_allowed
 from reality_check.capabilities.check_software.machine import machine_text
 from reality_check.capabilities.check_software.record import (
     CLEANUP,
@@ -773,6 +773,15 @@ async def _start(
             "without resume.",
         )
     injected = intelligence is not None
+    if not injected:
+        # A later change to the user's defaults must not redirect a resumed session.
+        choice = resumed if resumed is not None else configured_choice()
+        if choice is not None and agent_provider in (None, choice.agent_provider):
+            agent_provider = choice.agent_provider
+            if model is None:
+                model = choice.model
+                if reasoning_effort is None:
+                    reasoning_effort = choice.reasoning_effort
     # With nothing named, the agent provider picked is one whose preflight passed, so it is not run again. A model
     # named alone stays with the first installed agent provider, since a model's name means little on another.
     ready = not injected and agent_provider is None and model is None

@@ -96,12 +96,14 @@ Checks take at least a few minutes, with more complex or generic asks possibly t
   Without it, the agent destroys what it launched. It never destroys what it did not start.
 - `--checks-directory PATH`: where checks are kept, default `.agents/reality-check` relative to
   the working directory.
-- `--agent-provider copilot|amplifier-agent|codex|claude`: the first installed one that is signed
+- `--agent-provider copilot|amplifier-agent|codex|claude`: the agent in the `[intelligence]` table
+  of `~/.agents/reality-check/config.toml` or the first installed one that is signed
   in when omitted, `copilot` first; on `--resume`, the resumed check's.
-- `--model MODEL`: the agent provider's default when omitted. Only the models
+- `--model MODEL`: the configured model for that agent or the agent provider's default. Only the models
   `reality-check list-intelligence-models` lists run. Name `--agent-provider` with it; without one,
-  the model runs on the first installed agent provider.
-- `--reasoning-effort low|medium|high|xhigh|max`: `medium` when omitted, and none for a model that
+  the model runs on the configured or first installed agent provider.
+- `--reasoning-effort low|medium|high|xhigh|max`: the configured effort for the default model,
+  otherwise `medium` when omitted, and none for a model that
   takes none, such as `auto`.
 - `--timeout-seconds N`: how long the check may run; no limit when omitted.
 - `--image PATH`: an image file shown to the agent with the request, such as a screenshot of the

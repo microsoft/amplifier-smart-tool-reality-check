@@ -79,6 +79,24 @@ reality-check install
 
 See the [CLI reference](docs/02-cli.md) for every flag and the [library reference](docs/01-library.md) for the Python surface.
 
+## Choose defaults for all projects
+
+Create `~/.agents/reality-check/config.toml` in your home directory. For example, to use Amplifier Agent with GitHub Copilot:
+
+```toml
+[intelligence]
+agent_provider = "amplifier-agent"
+model_provider = "github-copilot"
+model = "gemini-4-neon"
+reasoning_effort = "medium"
+```
+
+Install the agent and its provider first. For this example, include Amplifier Agent's `github-copilot` extra and sign in to Copilot. Keep credentials out of this file.
+
+Only `agent_provider` is required. For Amplifier Agent, use `model_provider` with a model name or give the full `provider/model` as `model`. Other agents take their own model IDs. Run `reality-check list-intelligence-models` to see the effective default and supported models.
+
+An explicit agent selection takes precedence. Switching agents drops the configured model and effort. Naming a model uses that model's default effort unless you specify one. A resumed check defaults to its recorded model and effort. A configured agent that cannot run raises an error. Remove the table to restore automatic selection.
+
 ## Installation
 
 Prerequisites:
